@@ -8,13 +8,13 @@
 //   cover.setAmount(0.6);                                   // 0 to 1, for a slow phone. 0 turns it off
 //
 // Blades stand only near the camera and shrink away with distance, so nothing pops. They part around Ro and lean in the wind.
-// Light and color come from the ground under each blade, so tree shade falls on them too.
+// Color comes from the ground under each blade. The light comes from real_light.js.
 
 const CHUNK = 2, BIN = 1, CLOSE = 1.2;      // meters. Nearer than CLOSE the blades are curved, past it they are plain slivers
 
 const LAYERS = [
   { kind: 'grass', parts: ['ground_grass', 'beyond_grass'], per: 230, near: 2.2, far: 12.5, floor: .16 },
-  { kind: 'weeds', parts: ['ground_side'], per: 80, near: 2.2, far: 9, floor: .10 },
+  { kind: 'weeds', parts: ['ground_side'], per: 210, near: 2.2, far: 9, floor: .10 },
   { kind: 'mulch', parts: ['ground_mulch'], per: 220, near: 2., far: 9.5, floor: .08 },
 ];
 
@@ -55,27 +55,33 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 `;
 const PLACE = {
   blade: `
-      vec3 root = aAt.xyz; float away = distance(root, cameraPosition), h1 = hash(root.xz), h2 = hash(root.zx + 3.1);
+      vec3 root = aAt.xyz; float away = distance(root, cameraPosition), h1 = hash(root.xz), h2 = hash(root.zx + 3.1), open = floor(aAt.w) / 60., turn = fract(aAt.w) * 6.2832;
       float keep = uAmount * mix(1., uFloor, smoothstep(uKeepNear, uKeepFar * .72, away)) * (1. - smoothstep(uKeepFar * .72, uKeepFar, away));
-      float size = clamp((keep - aTint.w) * 7., 0., 1.) * (.78 + .44 * h1), c = cos(aAt.w), s = sin(aAt.w);
+      float size = clamp((keep - aTint.w) * 7., 0., 1.) * (.78 + .44 * h1), c = cos(turn), s = sin(turn);
       vec3 p = position; p.xz += aSide.xy * (1. + away * .30); p *= size; p.xz = mat2(c, s, -s, c) * p.xz;
       float bend = aUp * aUp, gust = .5 + .5 * sin(uTime * .8 + root.x * .55 + root.z * .35);
       p.x += bend * size * (.010 * gust + .006 * sin(uTime * 2.7 + root.x * 3. + h1 * 5.)); p.z += bend * size * .006 * sin(uTime * 2.2 + root.z * 3. + h2 * 5.);
       vec2 off = root.xz - uDog.xz; float d = length(off) + .001, press = smoothstep(.34, .08, d) * step(abs(root.y - uDog.y), .3);
       p.xz += off / d * press * aUp * .05; p.y *= 1. - .72 * press;
       transformed = root + p;
-      vGround = aTint.rgb * aTint.rgb * mix(.52, 1.48, aUp) * (1. + aSide.z * 1.3 + (h2 - .5) * .36) * mix(vec3(1.), vec3(1.16, 1.03, .78), step(.90, h1)) * mix(.62, 1., smoothstep(.12, .46, d));`,
+      vGround = aTint.rgb * aTint.rgb * mix(.52, 1.48, aUp) * (1. + aSide.z * 1.3 + (h2 - .5) * .36) * mix(vec3(1.), vec3(1.16, 1.03, .78), step(.90, h1)) * mix(.62, 1., smoothstep(.12, .46, d));
+      #ifdef REAL_LIGHT
+        vGround *= bladeLight(root, aUp, open, (h1 - .5) * .5 + aSide.z * .3);
+      #endif`,
   chip: `
-      vec3 root = aAt.xyz; float away = distance(root, cameraPosition), h1 = hash(root.xz), h2 = hash(root.zx + 3.1), h3 = hash(root.xz + 7.7);
+      vec3 root = aAt.xyz; float away = distance(root, cameraPosition), h1 = hash(root.xz), h2 = hash(root.zx + 3.1), h3 = hash(root.xz + 7.7), open = floor(aAt.w) / 60., turn = fract(aAt.w) * 6.2832;
       float keep = uAmount * mix(1., uFloor, smoothstep(uKeepNear, uKeepFar * .72, away)) * (1. - smoothstep(uKeepFar * .72, uKeepFar, away));
-      float size = clamp((keep - aTint.w) * 7., 0., 1.), c = cos(aAt.w), s = sin(aAt.w);
+      float size = clamp((keep - aTint.w) * 7., 0., 1.), c = cos(turn), s = sin(turn);
       vec3 p = position * vec3(mix(.032, .090, h1 * h1), mix(.003, .006, h2), mix(.009, .021, h3)) * size;
       float t1 = (h2 - .5) * .75, t2 = (h3 - .5) * .8;
       p = vec3(p.x * cos(t1) - p.y * sin(t1), p.x * sin(t1) + p.y * cos(t1), p.z); p = vec3(p.x, p.y * cos(t2) - p.z * sin(t2), p.y * sin(t2) + p.z * cos(t2));
       p.xz = mat2(c, s, -s, c) * p.xz; float d = distance(root.xz, uDog.xz);
       transformed = root + p + vec3(0., (.004 + .012 * h1) * size, 0.);
       vec3 wood = h3 < .22 ? vec3(.62, .60, .62) : h3 < .60 ? vec3(1.10, 1., .94) : h3 < .90 ? vec3(1.60, 1.36, 1.16) : vec3(2.15, 1.85, 1.55);
-      vGround = aTint.rgb * aTint.rgb * wood * mix(.38, 1.12, aUp) * (.85 + .3 * h2) * mix(.62, 1., smoothstep(.12, .46, d));`,
+      vGround = aTint.rgb * aTint.rgb * wood * mix(.38, 1.12, aUp) * (.85 + .3 * h2) * mix(.62, 1., smoothstep(.12, .46, d));
+      #ifdef REAL_LIGHT
+        vGround *= bladeLight(root, 0., open, (h2 - .5) * .7);
+      #endif`,
 };
 
 export class RealGround {
@@ -83,7 +89,7 @@ export class RealGround {
     this.T = THREE; this.amount = amount; this.group = new THREE.Group(); this.group.name = 'grass_and_mulch'; scene.add(this.group);
     this.shared = { uTime: { value: 0 }, uDog: { value: new THREE.Vector3(0, -99, 0) }, uAmount: { value: amount } };
     this.eye = new THREE.Vector3(); this.layers = [];
-    const grass = [6, .070, .0060, .055, 5], weeds = [4, .036, .0055, .06, 9], wood = chip(THREE);
+    const grass = [6, .070, .0060, .055, 5], weeds = [6, .085, .0062, .07, 9], wood = chip(THREE);
     const shapes = { grass: [tuft(THREE, false, ...grass), tuft(THREE, true, ...grass)], weeds: [tuft(THREE, false, ...weeds), tuft(THREE, true, ...weeds)], mulch: [wood] };
     for (const l of LAYERS) {
       const parts = l.parts.map(n => place.getObjectByName(n)).filter(Boolean); if (!parts.length) continue;
@@ -114,7 +120,7 @@ export class RealGround {
       for (let i = 0; i < I.length; i += 3) {
         const a = I[i], b = I[i + 1], c = I[i + 2], ax = at[a * 3], az = at[a * 3 + 2], bx = at[b * 3], bz = at[b * 3 + 2], cx = at[c * 3], cz = at[c * 3 + 2], area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
         if (Math.abs(area) < 1e-6) continue;
-        const t = { ax, az, bx, bz, cx, cz, area, y: [at[a * 3 + 1], at[b * 3 + 1], at[c * 3 + 1]], col: [a, b, c].map(k => [0, 1, 2].map(j => C.array[k * C.itemSize + j] / max * mean[j])) }, id = tris.push(t) - 1;
+        const t = { ax, az, bx, bz, cx, cz, area, y: [at[a * 3 + 1], at[b * 3 + 1], at[c * 3 + 1]], col: [a, b, c].map(k => [0, 1, 2].map(j => C.array[k * C.itemSize + j] / max * mean[j]).concat(C.itemSize > 3 ? C.array[k * C.itemSize + 3] / max : 1)) }, id = tris.push(t) - 1;
         const x0 = Math.max(-26, Math.min(ax, bx, cx)), x1 = Math.min(26, Math.max(ax, bx, cx)), z0 = Math.max(-45, Math.min(az, bz, cz)), z1 = Math.min(26, Math.max(az, bz, cz));
         if (beyond && (x1 - x0 < 0 || z1 - z0 < 0)) continue;
         for (let i = Math.floor(x0 / BIN); i <= Math.floor(x1 / BIN); i++) for (let j = Math.floor(z0 / BIN); j <= Math.floor(z1 / BIN); j++) { const k = i * 4096 + j; let q = bins.get(k); if (!q) bins.set(k, q = []); q.push(id); }
@@ -132,7 +138,7 @@ export class RealGround {
       for (const id of q) {
         const t = tris[id], u = ((x - t.ax) * (t.cz - t.az) - (t.cx - t.ax) * (z - t.az)) / t.area, v = ((t.bx - t.ax) * (z - t.az) - (x - t.ax) * (t.bz - t.az)) / t.area, w = 1 - u - v;
         if (u < 0 || v < 0 || w < 0) continue;
-        at.push([x, t.y[0] * w + t.y[1] * u + t.y[2] * v, z, r() * 6.283]); tint.push([0, 1, 2].map(k => Math.sqrt(Math.max(0, t.col[0][k] * w + t.col[1][k] * u + t.col[2][k] * v)))); break;
+        at.push([x, t.y[0] * w + t.y[1] * u + t.y[2] * v, z, Math.floor(60 * Math.min(1, t.col[0][3] * w + t.col[1][3] * u + t.col[2][3] * v)) + r() * .999]); tint.push([0, 1, 2].map(k => Math.sqrt(Math.max(0, t.col[0][k] * w + t.col[1][k] * u + t.col[2][k] * v)))); break;
       }
     }
     const count = at.length; if (!count) return null;
