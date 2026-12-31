@@ -18,6 +18,11 @@ Axes: x is right as seen from the street, y is up, the street is positive z and 
 
 Model parts by name: `house`, `garage`, `patio_and_steps`, `outdoor_fireplace`, `garden_walls_and_fences`, `patio_and_yard_items`, `oak_trunk_pole_and_wires`, `plants`, `trees_beyond_the_yard`, `ground`, `land_beyond_the_yard_1` to `_4`.
 
+Second version of the yard, made to be seen from dog height. The names above mean the same things as before and are still the shapes to collide with. New parts sit just in front of them and are only for looks, so never collide with them:
+- `ground_grass`, `ground_mulch`, `ground_driveway`, `ground_sidewalk`, `ground_walk`: what you see underfoot. `ground` is now 1.5 cm below them and is kept for collisions and for reading the lawn's light and shade.
+- `close_siding`, `close_fieldstone_house`, `close_fieldstone_warm`, `close_ledge`, `close_bluestone`, `close_mulch`, `close_trim`: sharp walls, stone, windows, shutters and garage doors.
+- `house_and_yard.glb` and `world.json` belong together. Always update both at once. The model is 19,555,168 bytes.
+
 ## Build first
 1. Three.js, plain static files, no server, no accounts. Keep every library in the repo.
 2. Dog: use `loadDog()` from `real_dog.js`. Do not make your own dog. Call `dog.update(dt, {speed, grounded, vy, groundY})` every frame and she picks idle, walk, trot, sprint or jump by herself. `dog.bark()`, `dog.nudge()`, `dog.dig()` and `dog.trick('sit' | 'lie' | 'paw' | 'spin')` do the rest.
@@ -26,7 +31,7 @@ Model parts by name: `house`, `garage`, `patio_and_steps`, `outdoor_fireplace`, 
 5. Movement: about 2 m/s trotting, 7 m/s sprinting. Follow `ground()` for height. Slide along solid things instead of sticking. Step up 0.33 m by walking, jump higher than that, drop off walls freely. Low bushes slow the dog and rustle.
 6. Keep the dog on the map. The street is the edge.
 7. Start at the `front_lawn` spot facing the front door, with a Start button that also turns sound on. Make the sounds in code, except the bark, which is a recording of her.
-8. Loading screen with real progress. The model is about 19 MB.
+8. Loading screen with real progress. The model is about 20 MB.
 
 ## Then add, one at a time
 - Her red ball (`ball.glb`): it is too big to carry, so she chases it, pounces and pushes it with her nose. Call `dog.nudge()` when her nose is about 0.35 m away and knock the ball forward 0.2 s later. A Ball button kicks it back out for her.
