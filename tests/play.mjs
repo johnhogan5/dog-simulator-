@@ -1,0 +1,34 @@
+// Plays the game in a real browser at iPhone size with real touches, and takes pictures.
+// Usage: node tests/play.mjs <output folder> [scale]
+import { createRequire } from 'node:module';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+import { findPath } from './path.mjs';
+const require = createRequire(import.meta.url);
+let pw; try { pw = require('playwright'); } catch { pw = createRequire('/opt/node-tools/node_modules/')('playwright'); }
+const root = new URL('..', import.meta.url).pathname, out = process.argv[2] || '/tmp/dog', scale = +(process.argv[3] || 2);
+fs.mkdirSync(out, { recursive: true });
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const server = http.createServer((q, r) => {
+  const f = path.join(root, decodeURIComponent(q.url.split('?')[0])); try { const b = fs.readFileSync(f.endsWith('/') ? f + 'index.html' : f);
+    r.setHeader('content-type', types[path.extname(f.endsWith('/') ? 'x.html' : f)] || 'application/octet-stream'); r.setHeader('content-length', b.length); r.end(b); } catch { r.statusCode = 404; r.end(); }
+}).listen(0);
+const url = `http://localhost:${server.address().port}/`;
+const browser = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: scale, isMobile: true, hasTouch: true });
+const page = await ctx.newPage(); const errors = [];
+page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && errors.push(m.text())); page.on('requestfailed', r => errors.push('failed ' + r.url()));
+page.on('request', r => { if (!r.url().startsWith(url) && !/^(data|blob):/.test(r.url())) errors.push('outside request ' + r.url()); });
+export const cdp = await ctx.newCDPSession(page);
+const shot = n => page.screenshot({ path: `${out}/${n}.png` });
+const state = () => page.evaluate(() => { const g = window.game, p = g.dog.pos; return { x: p.x, y: p.y, z: p.z, speed: g.dog.speed, yaw: g.follow.yaw, grounded: g.dog.grounded, held: g.ball.held, bx: g.ball.pos.x, by: g.ball.pos.y, bz: g.ball.pos.z, surface: g.dog.surface, word: document.getElementById('ballword').textContent, t: performance.now() }; });
+
+// fingers
+const fingers = new Map();
+async function touch(id, x, y) { const type = fingers.has(id) ? 'touchMove' : 'touchStart'; fingers.set(id, { id, x, y }); await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...fingers.values()] }); }
+async function lift(id) { if (!fingers.delete(id)) return; await cdp.send('Input.dispatchTouchEvent', { type: fingers.size ? 'touchMove' : 'touchEnd', touchPoints: [...fingers.values()] }); }
+const center = async s => { const b = await page.locator(s).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+const STICK = [87, 305], THROW = 42;
+const steer = (ang, yaw, k = 1) => { const a = yaw - ang; return touch(1, STICK[0] + Math.sin(a) * THROW * k, STICK[1] - Math.cos(a) * THROW * k); };
+const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) process.exitCode = 1; };
+
+export { page, shot, state, touch, lift, center, steer, check, errors, url, out, browser, server, findPath, STICK };

@@ -1,1 +1,8 @@
-{"type":"module"}
+{
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node --test tests/dog.test.mjs"
+  }
+}

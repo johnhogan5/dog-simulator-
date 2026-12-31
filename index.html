@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dog Simulator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dog Simulator">
+<meta name="theme-color" content="#cfe0ec">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐕</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="loading">
+<canvas id="view"></canvas>
+
+<div id="play">
+  <div id="left"></div>
+  <div id="right"></div>
+  <div id="stick"><div id="knob"></div></div>
+  <button id="bark" class="round" aria-label="Bark">Bark</button>
+  <button id="ball" class="round" aria-label="Ball"><span id="ballword">Throw</span></button>
+  <button id="jump" class="round" aria-label="Jump">Jump</button>
+  <button id="sprint" class="round big" aria-label="Sprint, hold">Sprint</button>
+  <div id="finder"><i></i><b></b></div>
+</div>
+
+<div id="title">
+  <h1>Dog<br>Simulator</h1>
+  <button id="start">Start</button>
+  <p class="keys">WASD to move, Shift to sprint, Space to jump, B to bark, E for the ball</p>
+</div>
+
+<button id="mute" aria-label="Sound on or off">
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><g class="waves"><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a7.8 7.8 0 0 1 0 11"/></g><path class="cross" d="M16 9.5l5 5m0-5l-5 5"/>
+  </svg>
+</button>
+
+<div id="loading">
+  <div id="paws" aria-hidden="true"></div>
+  <p id="loadtext" role="status">Fetching the yard, 0%</p>
+</div>
+<div id="turn"><div class="phone"></div><p>Turn your phone sideways</p></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

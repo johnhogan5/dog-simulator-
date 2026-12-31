@@ -1,0 +1,114 @@
+// Loads the finished house and yard, adds a sky, and lets the leaves move. The model's own look is never touched.
+import * as THREE from '../vendor/three/three.module.js';
+import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
+import { lerp, smooth } from './util.js';
+
+const HORIZON = '#cfe0ec', SKY = '#7fb0dc';
+const MODEL_BYTES = 19115168;
+
+// Fetch with a true byte count for the loading bar.
+export async function download(url, onBytes) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  if (!res.body?.getReader) { const b = await res.arrayBuffer(); onBytes(b.byteLength, b.byteLength); return b; }
+  const length = +res.headers.get('content-length'), total = length && !res.headers.get('content-encoding') ? length : MODEL_BYTES;
+  const parts = [], reader = res.body.getReader();
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); got += value.length; onBytes(got, Math.max(total, got));
+  }
+  const all = new Uint8Array(got); let at = 0;
+  for (const p of parts) { all.set(p, at); at += p.length; }
+  return all.buffer;
+}
+
+function sky() {
+  const w = 1024, h = 256, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'), img = g.createImageData(w, h), top = new THREE.Color(SKY), low = new THREE.Color(HORIZON);
+  const A = [top, low].map(c => c.clone().convertLinearToSRGB());
+  const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const noise = (x, y, wrap) => {
+    const i = Math.floor(x), j = Math.floor(y), u = smooth(0, 1, x - i), v = smooth(0, 1, y - j), a = i % wrap, b = (i + 1) % wrap;
+    return lerp(lerp(hash(a, j), hash(b, j), u), lerp(hash(a, j + 1), hash(b, j + 1), u), v);
+  };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const up = 1 - y / h, t = Math.pow(up, .55);          // 0 horizon, 1 overhead
+    let n = 0, amp = .5, f = 12;
+    for (let o = 0; o < 5; o++, amp *= .5, f *= 2) n += noise(x / w * f, y / h * f * .55 + o * 7, f) * amp;
+    const cloud = smooth(.5, .74, n) * smooth(.03, .2, up) * .85;
+    const i = (y * w + x) * 4;
+    ['r', 'g', 'b'].forEach((c, k) => { img.data[i + k] = 255 * lerp(lerp(A[1][c], A[0][c], t), 1, cloud); });
+    img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2 + .02),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false }));
+  dome.renderOrder = -1; dome.frustumCulled = false;
+  return dome;
+}
+
+export const leaves = { time: { value: 0 }, dog: { value: new THREE.Vector4(0, -99, 0, 0) } };
+
+function swaying(material) {
+  material.onBeforeCompile = s => {
+    s.uniforms.uTime = leaves.time; s.uniforms.uDog = leaves.dog;
+    s.vertexShader = 'uniform float uTime; uniform vec4 uDog;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float gust = .55 + .45 * sin(uTime * .37 + position.x * .05);
+      transformed.x += sin(uTime * 1.5 + position.x * 1.7 + position.z * 1.1 + position.y) * .014 * gust;
+      transformed.y += sin(uTime * 1.9 + position.x * 2.3 - position.z * 1.9) * .008 * gust;
+      vec2 off = position.xz - uDog.xz; float far = length(off) + .001;
+      float hit = smoothstep(1.05, .15, far) * uDog.w * step(abs(position.y - uDog.y - .4), 1.1);
+      transformed.xz += off / far * hit * .13;
+      transformed.xyz += vec3(sin(uTime * 31. + position.y * 20.), .4 * sin(uTime * 37. + position.x * 20.), cos(uTime * 29. + position.z * 20.)) * hit * .035;`);
+  };
+}
+
+export async function loadPlace(scene, renderer, buffer) {
+  const gltf = await new GLTFLoader().parseAsync(buffer, '');
+  const place = gltf.scene, sharp = Math.min(8, renderer.capabilities.getMaxAnisotropy()), seen = new Set();
+  place.traverse(o => {
+    if (!o.isMesh) return;
+    o.matrixAutoUpdate = false; o.updateMatrix();
+    const mat = o.material;
+    if (seen.has(mat)) return; seen.add(mat);
+    if (mat.map) mat.map.anisotropy = mat.name === 'leaves' ? 2 : sharp;
+    if (mat.name === 'leaves') swaying(mat);
+  });
+  scene.add(place, sky());
+  scene.fog = new THREE.Fog(HORIZON, 45, 135);
+  scene.background = new THREE.Color(HORIZON);
+  return place;
+}
+
+const SHELL = ['house', 'garage', 'patio_and_steps', 'outdoor_fireplace', 'garden_walls_and_fences', 'patio_and_yard_items', 'ground'];
+
+// Hand the real shapes to the physics engine. Hedges and trunks become boxes as tall as their leaves.
+export function addSolids(place, physics, terrain) {
+  const part = n => place.getObjectByName(n);
+  for (const n of SHELL) {
+    const o = part(n); if (!o) continue;
+    o.updateWorldMatrix(true, false);
+    const p = o.geometry.attributes.position, pos = new Float32Array(p.count * 3), v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray(pos, i * 3);
+    physics.addMesh(pos, new Uint32Array(o.geometry.index.array));
+  }
+  const { cell, cx, cz, map, ground } = terrain, x0 = cx(0) - cell / 2, z0 = cz(0) + cell / 2;
+  const tops = new Map(), low = new Map();
+  for (const n of ['plants', 'oak_trunk_pole_and_wires']) {
+    const p = part(n)?.geometry.attributes.position; if (!p) continue;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i), y = p.getY(i);
+      if (map.block(x, z) !== 1) continue;
+      const g = ground(x, z); if (y > g + 4.5 || y < g - .5) continue;
+      const k = Math.floor((z0 - z) / cell) * 1000 + Math.floor((x - x0) / cell);
+      tops.set(k, Math.max(tops.get(k) ?? -99, y)); low.set(k, Math.min(low.get(k) ?? 99, y - g));
+    }
+  }
+  const solidHedge = terrain.boxes((c, r) => {
+    const k = r * 1000 + c; return tops.has(k) && low.get(k) < .5 ? Math.round(tops.get(k) * 2) / 2 : null;
+  });
+  for (const b of solidHedge) physics.addHedge(b, b.key, -4);
+}
