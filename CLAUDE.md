@@ -25,7 +25,7 @@ The yard is made to be seen from dog height. The names above mean the same thing
 - Every part starting with `close_`: walls, stones, slabs, shingles, bark, windows, shutters and garage doors, each with real thickness.
 - Every part starting with `beyond_`: grass, street and sidewalk that carry on past the lot, so there is no hard edge.
 - `gate`: the door of the side gate, a part of its own with its origin on the hinge. Shut at `rotation.y = 0`.
-- `house_and_yard.glb` and `world.json` belong together. Always update both at once. The model is 23,867,068 bytes.
+- `house_and_yard.glb` and `world.json` belong together. Always update both at once. The model is 23,166,520 bytes.
 
 ## Build first
 1. Three.js, plain static files, no server, no accounts. Keep every library in the repo.
@@ -35,7 +35,7 @@ The yard is made to be seen from dog height. The names above mean the same thing
 5. Movement: about 2 m/s trotting, 7 m/s sprinting. Follow `ground()` for height. Slide along solid things instead of sticking. Step up 0.33 m by walking, jump higher than that, drop off walls freely. Low bushes slow the dog and rustle.
 6. Keep the dog on the map. The street is the edge.
 7. Start at the `front_lawn` spot facing the front door, with a Start button that also turns sound on. Make the sounds in code, except the bark, which is a recording of her.
-8. Loading screen with real progress. The model is about 24 MB.
+8. Loading screen with real progress. The model is about 23 MB.
 
 ## The side gate
 - It joins the driveway to the patio by the stepping stones around the chimney. It opens by itself when she gets close, always away from her, and shuts behind her.
@@ -49,6 +49,8 @@ The yard is made to be seen from dog height. The names above mean the same thing
 - `world.json` has the same heights, so she already steps up and down them. Nothing to change in `src/terrain.js` or `src/physics.js`.
 - `world.json` also has `outlines` (`front_walk`, `step_below_the_patio`, `corner_bed`), lists of `[x, z]` in meters. Use them in `src/surfaces.js`: the first two sound like stone, the corner bed like mulch. The corner bed must come before the front walk there.
 - Grass and mulch: `const cover = new RealGround(THREE, scene, place)` once, after the place is loaded, then `cover.update(dt, camera, dog.pos)` every frame after the camera has moved. Use her drawn position, the same one the leaves get.
+- Bushes, hedges and trees are twigs of real leaf scans now, and every stone, window and shutter on the front wall stands out from it. They are inside `house_and_yard.glb` under the same names (`plants`, `trees_beyond_the_yard`, `close_...`), so the swaying, the see-through leaves and the camera work as before.
+- Two pictures inside the model are WebP (`EXT_texture_webp`). The three.js loader in the repo reads them as is. Keep `alphaTest` as it is, and do not turn on `alphaToCoverage` for the leaves: it gives them white edges.
 - It draws about 60,000 to 150,000 small triangles near the camera. On a slow phone call `cover.setAmount(0.5)` right after the fur has been lowered to 6, before touching sharpness.
 - `tools/pack.mjs` has to copy `real_ground.js` too, next to `gate.js`.
 - Put the new size of `house_and_yard.glb` in `FILES` in `src/scene.js` for the loading bar.
