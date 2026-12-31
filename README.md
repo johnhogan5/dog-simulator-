@@ -19,6 +19,8 @@ Run over the ball to pick it up. Letting go while running tosses it ahead. Leave
 ## Run it
 Plain static files, nothing to build. From this folder: `npm start`, then open `http://localhost:8080`. Any static web host works too. Opening `index.html` straight from disk does not.
 
+For a host that refuses `.glb` files, `node tools/pack.mjs <folder>` makes a copy that works there.
+
 ## Where things are
 - `src/dog.js` movement, `src/doganim.js` animation, `src/dogmodel.js` the dog's shape
 - `src/physics.js` Rapier world, `src/terrain.js` turns `world.json` into walls and ledges

@@ -9,7 +9,7 @@ import { Input } from './input.js';
 import { Particles } from './particles.js';
 import { TennisBall } from './ball.js';
 import { Sound } from './audio.js';
-import { download, loadPlace, addSolids, leaves } from './scene.js';
+import { download, unpack, loadPlace, addSolids, leaves } from './scene.js';
 import { surfaceAt } from './surfaces.js';
 import { clamp, ease, lerp, smooth, wrap } from './util.js';
 
@@ -31,8 +31,9 @@ $('upright').addEventListener('click', () => document.body.classList.add('uprigh
 const breathe = () => new Promise(r => setTimeout(r, 0));
 
 async function boot() {
-  const [buffer, json] = await Promise.all([
-    download('house_and_yard.glb', (n, all) => progress('model', n / all)),
+  const place3d = document.body.dataset.model || 'house_and_yard.glb';
+  const [file, json] = await Promise.all([
+    download(place3d, (n, all) => progress('model', n / all)),
     fetch('world.json').then(r => { if (!r.ok) throw new Error('world.json: ' + r.status); return r.json(); }),
     initPhysics().then(() => progress('physics', 1)),
   ]);
@@ -40,7 +41,7 @@ async function boot() {
   progress('build', .1, 'Waking the dog'); await breathe();
   const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
   const scene = new THREE.Scene(), cam3 = new THREE.PerspectiveCamera(54, 2, .07, 260);
-  const place = await loadPlace(scene, renderer, buffer);
+  const place = await loadPlace(scene, renderer, place3d.endsWith('.json') ? unpack(file) : file);
   progress('build', .4, 'Waking the dog'); await breathe();
   const terrain = makeTerrain(json), physics = new Physics(terrain);
   addSolids(place, physics, terrain); physics.step();

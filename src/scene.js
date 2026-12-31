@@ -11,7 +11,7 @@ export async function download(url, onBytes) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
   if (!res.body?.getReader) { const b = await res.arrayBuffer(); onBytes(b.byteLength, b.byteLength); return b; }
-  const length = +res.headers.get('content-length'), total = length && !res.headers.get('content-encoding') ? length : MODEL_BYTES;
+  const length = +res.headers.get('content-length'), total = length && !res.headers.get('content-encoding') ? length : url.endsWith('.json') ? MODEL_BYTES * 4 / 3 : MODEL_BYTES;
   const parts = [], reader = res.body.getReader();
   let got = 0;
   for (;;) {
@@ -22,6 +22,18 @@ export async function download(url, onBytes) {
   const all = new Uint8Array(got); let at = 0;
   for (const p of parts) { all.set(p, at); at += p.length; }
   return all.buffer;
+}
+
+// The packed copy of the model is one long base64 string in quotes. Decoded straight from bytes to spare memory.
+export function unpack(buffer) {
+  const text = new Uint8Array(buffer), key = new Uint8Array(128), end = text.lastIndexOf(34);
+  [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].forEach((c, i) => { key[c.charCodeAt(0)] = i; });
+  const pad = text[end - 1] === 61 ? text[end - 2] === 61 ? 2 : 1 : 0, out = new Uint8Array((end - 1) / 4 * 3 - pad);
+  for (let i = 1, o = 0; i < end; i += 4) {
+    const n = key[text[i]] << 18 | key[text[i + 1]] << 12 | key[text[i + 2]] << 6 | key[text[i + 3]];
+    out[o++] = n >> 16; out[o++] = n >> 8; out[o++] = n;
+  }
+  return out.buffer;
 }
 
 function sky() {
