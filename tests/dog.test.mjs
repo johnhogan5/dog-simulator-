@@ -5,13 +5,14 @@ import fs from 'node:fs';
 import { initPhysics, Physics, STEP } from '../src/physics.js';
 import { makeTerrain, CURB_Z } from '../src/terrain.js';
 import { Dog } from '../src/dog.js';
-import { surfaceAt } from '../src/surfaces.js';
+import { surfaceAt, layStones } from '../src/surfaces.js';
+import { Gate } from '../gate.js';
 import { findPath } from './path.mjs';
 
 const json = JSON.parse(fs.readFileSync(new URL('../world.json', import.meta.url)));
 const terrain = makeTerrain(json);
 await initPhysics();
-const physics = new Physics(terrain);
+const physics = new Physics(terrain); layStones(json.gate.stepping_stones);
 const S = terrain.spots;
 const still = { x: 0, y: 0, sprint: false, jump: false, camYaw: 0 };
 const at = (x, z, h = 0) => new Dog(terrain, physics, x, z, h);
@@ -103,4 +104,28 @@ test('surfaces match the photo', () => {
   is('front_lawn', 'grass'); is('back_lawn', 'grass'); is('big_oak', 'grass');
   is('driveway', 'driveway'); is('garage_door', 'driveway');
   is('patio', 'stone'); is('sidewalk', 'stone'); is('front_door', 'stone');
+});
+
+// A stand-in for the model's gate, with the same hinge and width.
+const fakePlace = () => { const [x, y, z] = json.gate.hinge; return { getObjectByName: () => ({ position: { x, y, z }, rotation: { y: 0 }, geometry: { computeBoundingBox() {}, boundingBox: { min: { z: -json.gate.width } } } }) }; };
+
+test('driveway through the side gate to the patio and back, the gate opening away from her and shutting behind', () => {
+  const drive0 = [7.5, 0, -15.8];
+  for (const sprint of [false, true]) for (const [a, b, way] of [[drive0, S.patio, 1], [S.patio, drive0, -1]]) {
+    const gate = new Gate(fakePlace()), path = findPath(terrain, a, b), said = []; assert.ok(path.some(p => Math.abs(p[0] - gate.middle.x) < .2 && Math.abs(p[1] - gate.middle.z) < .7), 'the way leads through the gate');
+    const d = at(a[0], a[2]); let i = 0, widest = 0, crossing = null;
+    for (let t = 0; t < 30 && i < path.length - 4; t += STEP) {
+      const far = k => Math.hypot(path[k][0] - d.pos.x, path[k][1] - d.pos.z); for (let k = i, n = Math.min(path.length, i + 15); k < n; k++) if (far(k) <= far(i)) i = k;
+      const [tx, tz] = path[Math.min(path.length - 1, i + 5)], was = d.pos.x; d.update({ ...still, y: 1, sprint, camYaw: Math.atan2(tx - d.pos.x, tz - d.pos.z) }, STEP); physics.step();
+      const w = gate.update(STEP, d.pos); if (w) said.push(w); if (Math.abs(gate.open) > Math.abs(widest)) widest = gate.open; if ((was - gate.hinge.x) * (d.pos.x - gate.hinge.x) < 0) crossing = gate.open;
+    }
+    assert.ok(i >= path.length - 4, `stuck at ${d.pos.x}, ${d.pos.z}`); for (let t = 0; t < 4; t += STEP) { const w = gate.update(STEP, d.pos); if (w) said.push(w); }
+    assert.deepEqual(said, ['open', 'shut']); assert.ok(gate.shut && gate.angle === 0); assert.equal(Math.sign(widest), way, 'swings away from her'); assert.ok(Math.abs(crossing) > .7, `only ${crossing} open as she goes through`);
+    console.log(`  ${sprint ? 'sprint' : 'trot'}, ${way > 0 ? 'in ' : 'out'}: ${(Math.abs(crossing) * 100).toFixed(0)}% open as she goes through, swinging ${way > 0 ? 'into the yard' : 'toward the driveway'}`);
+  }
+});
+
+test('paws by the side gate: grass between the stepping stones', () => {
+  for (const [x, z] of json.gate.stepping_stones) assert.equal(surfaceAt(x, z), 'stone');
+  assert.equal(surfaceAt(1, -15.3), 'grass'); assert.equal(surfaceAt(-.4, -15.6), 'grass'); assert.equal(surfaceAt(4, -15.8), 'driveway'); assert.equal(surfaceAt(0, -18), 'mulch');
 });

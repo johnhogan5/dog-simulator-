@@ -1,6 +1,7 @@
 // Loads the finished house and yard, adds a sky, and lets the leaves move. The model's own look is never touched.
 import * as THREE from '../vendor/three/three.module.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
+import { LeafMap } from './leafmap.js';
 import { lerp, smooth } from './util.js';
 
 const HORIZON = '#cfe0ec', SKY = '#7fb0dc';
@@ -23,7 +24,7 @@ async function download(url, size, onBytes) {
   return all.buffer;
 }
 
-const FILES = { 'house_and_yard.glb': 19115168, 'dog.glb': 3617888, 'ball.glb': 199404, 'bark1.wav': 26506, 'bark2.wav': 26152 };
+const FILES = { 'house_and_yard.glb': 21712688, 'dog.glb': 3617888, 'ball.glb': 199404, 'bark1.wav': 26506, 'bark2.wav': 26152 };
 
 // Every model and recording, by name. packed: the copy made by tools/pack.mjs, where each one is text in a .json file.
 export async function fetchAll(packed, onPart) {
@@ -82,10 +83,28 @@ function sky() {
   return dome;
 }
 
-export const leaves = { time: { value: 0 }, dog: { value: new THREE.Vector4(0, -99, 0, 0) } };
+// clear: Ro's middle as the camera sees it, and whether to clear the view to her
+export const leaves = { time: { value: 0 }, dog: { value: new THREE.Vector4(0, -99, 0, 0) }, clear: { value: new THREE.Vector4(0, 0, -1, 0) } };
+
+// Whatever stands between the camera and Ro, or right against the camera, thins out like a fine mesh. Nothing in the model changes.
+function clearView(s) {
+  s.uniforms.uClear = leaves.clear;
+  s.vertexShader = 'varying vec3 vEye;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n      vEye = mvPosition.xyz;');
+  s.fragmentShader = 'uniform vec4 uClear; varying vec3 vEye;\n' + s.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+      if (uClear.w > 0.) {
+        float along = dot(vEye, uClear.xyz) / max(dot(uClear.xyz, uClear.xyz), .01);
+        float beside = length(vEye - uClear.xyz * along);
+        float keep = max(smoothstep(.5, .85, beside), smoothstep(.92, 1.06, along));
+        keep = min(keep, smoothstep(.25, .75, length(vEye)));
+        if (keep < .996 && keep <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
+      }`);
+}
+// The same for one part that shares its material with things that must not fade, such as the gate.
+export function fadeAlone(part) { part.material = part.material.clone(); part.material.onBeforeCompile = clearView; part.material.customProgramCacheKey = () => 'clear'; }
 
 function swaying(material) {
   material.onBeforeCompile = s => {
+    clearView(s);
     s.uniforms.uTime = leaves.time; s.uniforms.uDog = leaves.dog;
     s.vertexShader = 'uniform float uTime; uniform vec4 uDog;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       float gust = .55 + .45 * sin(uTime * .37 + position.x * .05);
@@ -114,7 +133,8 @@ export async function loadPlace(scene, renderer, buffer) {
   return place;
 }
 
-const SHELL = ['house', 'garage', 'patio_and_steps', 'outdoor_fireplace', 'garden_walls_and_fences', 'patio_and_yard_items', 'ground'];
+const SHELL = ['house', 'garage', 'patio_and_steps', 'outdoor_fireplace', 'garden_walls_and_fences', 'patio_and_yard_items', 'ground',
+  'land_beyond_the_yard_1', 'land_beyond_the_yard_2', 'land_beyond_the_yard_3', 'land_beyond_the_yard_4'];      // the camera can swing out past the lot
 
 // Hand the real shapes to the physics engine. Hedges and trunks become boxes as tall as their leaves.
 export function addSolids(place, physics, terrain) {
@@ -126,6 +146,10 @@ export function addSolids(place, physics, terrain) {
     for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray(pos, i * 3);
     physics.addMesh(pos, new Uint32Array(o.geometry.index.array));
   }
+  // leaves to keep the camera out of
+  const leafy = new LeafMap();
+  for (const n of ['plants', 'trees_beyond_the_yard']) { const o = part(n); if (o) leafy.add(o.geometry.attributes.position.array, o.geometry.index.array); }
+  leafy.grow(); physics.leaves = leafy;
   const { cell, cx, cz, map, ground } = terrain, x0 = cx(0) - cell / 2, z0 = cz(0) + cell / 2;
   const tops = new Map(), low = new Map();
   for (const n of ['plants', 'oak_trunk_pole_and_wires']) {

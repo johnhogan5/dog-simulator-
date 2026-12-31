@@ -3,15 +3,18 @@ import * as THREE from '../vendor/three/three.module.js';
 import { clamp, ease, lerp, smooth, wrap } from './util.js';
 
 const REST = .20;       // how far down the camera looks when left alone
+const CLEAR = .38;      // how far the eye stays off the ground
+
+const DOWN = { x: 0, y: -1, z: 0 }, UP = { x: 0, y: 1, z: 0 }, EYE = .16;      // EYE: size of the ball that stands in for the camera
 
 export class FollowCamera {
   constructor(camera, physics, terrain) {
     this.cam = camera; this.physics = physics; this.terrain = terrain;
     this.yaw = 0; this.pitch = REST; this.idle = 9; this.room = 2.6; this.fast = 0; this.shake = 0;
     this.at = new THREE.Vector3(); this.dir = new THREE.Vector3(); this.aim = new THREE.Vector3(); this.pos = new THREE.Vector3();
-    this.over = 0; this.time = 0; this.show = null;
+    this.over = this.lift = 0; this.time = 0; this.show = null;
   }
-  snap(x, y, z, yaw) { this.at.set(x, y + .66, z); this.yaw = yaw; this.pitch = REST; this.fast = this.over = 0; this.room = 1.6; }
+  snap(x, y, z, yaw) { this.at.set(x, y + .66, z); this.yaw = yaw; this.pitch = REST; this.fast = this.over = this.lift = 0; this.room = 1.6; }
 
   look(dx, dy) {
     this.yaw = wrap(this.yaw - dx); this.pitch = clamp(this.pitch + dy, -.32, 1.1); this.idle = 0;
@@ -43,22 +46,26 @@ export class FollowCamera {
     if (this.show !== null) this.yaw = wrap(this.yaw + clamp(wrap(this.show - this.yaw) * ease(4.5, dt), -3.6 * dt, 3.6 * dt));
 
     const yaw = this.yaw, base = this.pitch, want = lerp(2.55, 2.95, this.fast), from = this.at;
-    const cast = p => { this.dir.set(-Math.sin(yaw) * Math.cos(p), Math.sin(p), -Math.cos(yaw) * Math.cos(p)); return this.physics.castCamera({ x: from.x, y: from.y, z: from.z }, this.dir, want); };
+    const cast = p => { this.dir.set(-Math.sin(yaw) * Math.cos(p), Math.sin(p), -Math.cos(yaw) * Math.cos(p)); const free = this.physics.castCamera({ x: from.x, y: from.y, z: from.z }, this.dir, want); return this.physics.leaves ? this.physics.leaves.room(from, this.dir, free) : free; };
 
     // something close behind? rise and look over the dog's back instead of squeezing in
     let up = 0;
-    { let best = cast(base); for (const more of [.35, .7, 1.0]) { if (best > 1.9 || base + more > 1.35) break; const r = cast(base + more); if (r > best + .25) { best = r; up = more; } } }
+    // A place among leaves counts for less, so from inside a bush she is seen from above it.
+    const worth = p => { const r = cast(p), L = this.physics.leaves; return r - (L?.has(from.x + this.dir.x * r, from.y + this.dir.y * r, from.z + this.dir.z * r) ? 1.3 : 0); };
+    { let best = worth(base); for (const more of [.35, .7, 1.0]) { if (best > 1.9 || base + more > 1.35) break; const r = worth(base + more); if (r > best + .25) { best = r; up = more; } } }
     this.over += (up - this.over) * ease(up > this.over ? 7 : 2.2, dt);
     const pitch = Math.min(1.38, base + this.over), free1 = cast(pitch);
-    const room = Math.max(.35, free1 - .03);
+    const room = this.wanted = Math.max(.1, free1 - .03);
     this.room = room < this.room ? lerp(this.room, room, ease(40, dt)) : this.room + (room - this.room) * ease(3.2, dt);
     if (this.room > room) this.room = Math.min(this.room, room + .1);
     this.pos.copy(from).addScaledVector(this.dir, this.room);
 
-    this.pos.y = Math.max(this.pos.y, this.terrain.ground(this.pos.x, this.pos.z) + .18);
-    // when pressed against a wall, rise a little and look down so the dog stays in view
-    const tight = 1 - smooth(.6, 1.7, this.room);
-    this.pos.y += tight * .22;
+    // Stay well off the ground, and when pressed against a wall rise a little so the dog stays in view. Never up into something.
+    const tight = 1 - smooth(.6, 1.7, this.room), down = this.physics.castCamera(this.pos, DOWN, CLEAR) + EYE;
+    const need = Math.max(0, CLEAR - down) + tight * .22;
+    this.lift += (need - this.lift) * ease(need > this.lift ? 26 : 5, dt);
+    if (this.lift > .005) this.pos.y += Math.min(this.lift, Math.max(0, this.physics.castCamera(this.pos, UP, this.lift + .05) - .05));
+    this.pos.y = Math.max(this.pos.y, this.terrain.ground(this.pos.x, this.pos.z) + .2);
 
     this.shake *= 1 - ease(9, dt);
     const q = this.shake * .035;

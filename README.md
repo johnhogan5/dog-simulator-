@@ -34,7 +34,9 @@ For a host that refuses `.glb` or `.wav` files, `node tools/pack.mjs <folder>` m
 ## Tests
 - `npm test` movement over the whole map
 - `node tests/route.mjs <folder> 1 trot` (or `sprint`) front lawn to back lawn and back with real touches at 844 x 390
-- `node tests/strip.mjs <folder> 1` nothing cut off or overlapping at the sizes an iPhone gives
+- `node tests/strip.mjs <folder> 1` nothing cut off or overlapping at the sizes an iPhone gives, the ball marker included
+- `node tests/route.mjs <folder> 1 sprint 100 gate` driveway, side gate, patio and back (or `trot`)
+- `node tests/leaves.mjs <folder> 1` the camera keeps out of leaves and off the ground
 - `node tests/controls.mjs <folder> 1` every button, two thumbs at once, tricks, the ball
 - `node tests/title.mjs <folder> 1` intro and menu, `node tests/camera.mjs <folder> 1` camera and kicks, `node tests/sound.mjs <folder> 1` sounds
 

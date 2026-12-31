@@ -21,4 +21,19 @@ await page.setViewportSize({ width: 731, height: 238 }); await page.waitForTimeo
 check(await page.evaluate(() => game.sound.awake), 'the silent player that beats the ringer switch is running');
 await shot('play_238'); await page.tap('#tricks'); await page.waitForTimeout(500); await shot('tricks_238');
 for (const full of [true, false]) for (const [w, h] of sizes) { await page.evaluate(f => { document.body.classList.toggle('canfull', f); document.body.classList.add('tricks'); }, full); await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350); judge(await boxes(), w, h, 'play'); }
+// Her ball in every direction, near and far: the marker must stay on screen and clear of every button and its label.
+for (const open of [false, true]) for (const [w, h] of sizes) {
+  await page.evaluate(o => { document.body.classList.add('canfull'); document.body.classList.toggle('tricks', o); }, open); await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350);
+  const bad = await page.evaluate(() => {
+    const g = game, f = g.finder, V = f.v.constructor, p = g.ball.mesh.position.clone(), out = {}; let shown = 0; f.measure();
+    const taken = [...document.querySelectorAll('#play button, #stick, #mute, #full')].filter(e => e.checkVisibility({ visibilityProperty: true })).map(e => { const r = e.getBoundingClientRect(); return { n: e.id, l: r.left, t: r.top, r: r.right, b: r.bottom, c: Math.min(r.width, r.height) / 2 }; });
+    for (let i = 0; i < 720; i++) for (const far of [1, 3, 7, 14, 25]) for (const y of [-1.5, 0, 1.5]) {
+      const a = i * Math.PI / 360 * 2; p.set(g.dog.pos.x + Math.sin(a) * far, g.dog.pos.y + y, g.dog.pos.z + Math.cos(a) * far); f.update(p, far, g.camera, 1 / 60); if (!f.shown) continue; shown++;
+      const m = f.box.style.transform.match(/-?[\d.]+/g).map(Number); if (!(m[0] > 24 && m[1] > 24 && m[0] < innerWidth - 24 && m[1] < innerHeight - 24)) out['off screen'] = 1;
+      for (const b of taken) { const dx = Math.max(b.l + b.c - m[0], 0, m[0] - b.r + b.c), dy = Math.max(b.t + b.c - m[1], 0, m[1] - b.b + b.c); if (Math.hypot(dx, dy) < b.c + 22) out[b.n] = (out[b.n] || 0) + 1; }
+    }
+    return { out, shown, buttons: taken.length };
+  });
+  check(!Object.keys(bad.out).length && bad.shown > 1000, `ball marker ${w} x ${h}${open ? ', tricks open' : ''}: ${JSON.stringify(bad.out)} in ${bad.shown} places, ${bad.buttons} buttons`);
+}
 check(errors.length === 0, 'no errors ' + errors.join('; ')); await browser.close(); server.close(); process.exit();

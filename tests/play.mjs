@@ -20,14 +20,25 @@ const page = await ctx.newPage(); const errors = [];
 page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && errors.push(m.text())); page.on('requestfailed', r => errors.push('failed ' + r.url()));
 page.on('request', r => { if (!r.url().startsWith(url) && !/^(data|blob):/.test(r.url())) errors.push('outside request ' + r.url()); });
 if (!process.argv[1].endsWith('strip.mjs')) await page.addInitScript(() => { Element.prototype.requestFullscreen = async () => {}; });      // keep the window the size we set
+await page.addInitScript(() => addEventListener('pointerdown', e => { window.lastDown = e.pointerId; }, true));
 export const cdp = await ctx.newCDPSession(page);
 const shot = n => page.screenshot({ path: `${out}/${n}.png` });
 const state = () => page.evaluate(() => { const g = window.game, p = g.dog.pos; return { x: p.x, y: p.y, z: p.z, speed: g.dog.speed, yaw: g.follow.yaw, grounded: g.dog.grounded, near: g.ball.noseGap(g.dog), pose: g.ro.pose, bx: g.ball.pos.x, by: g.ball.pos.y, bz: g.ball.pos.z, surface: g.dog.surface, word: document.getElementById('ballword').textContent, t: performance.now() }; });
 
 // fingers
 const fingers = new Map();
-async function touch(id, x, y) { const type = fingers.has(id) ? 'touchMove' : 'touchStart'; fingers.set(id, { id, x, y }); await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...fingers.values()] }); }
-async function lift(id) { if (!fingers.delete(id)) return; await cdp.send('Input.dispatchTouchEvent', { type: fingers.size ? 'touchMove' : 'touchEnd', touchPoints: [...fingers.values()] }); }
+let presses = 0;
+async function touch(id, x, y) {
+  const f = fingers.get(id), type = f ? 'touchMove' : 'touchStart'; if (f) Object.assign(f, { x, y }); else fingers.set(id, { id: ++presses, x, y });
+  await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...fingers.values()].map(({ id, x, y }) => ({ id, x, y })) });
+  if (!f) fingers.get(id).pointer = await page.evaluate(() => window.lastDown);
+}
+// The browser tool says nothing to the page when one finger of two lifts, so tell it the way a phone does.
+async function lift(id) {
+  const f = fingers.get(id); if (!f) return; fingers.delete(id);
+  if (!fingers.size) return cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.evaluate(p => window.dispatchEvent(new PointerEvent('pointerup', { pointerId: p, pointerType: 'touch', bubbles: true })), f.pointer);
+}
 const center = async s => { const b = await page.locator(s).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 const STICK = [87, 305], THROW = 42;
 const steer = (ang, yaw, k = 1) => { const a = yaw - ang; return touch(1, STICK[0] + Math.sin(a) * THROW * k, STICK[1] - Math.cos(a) * THROW * k); };

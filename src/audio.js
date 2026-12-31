@@ -102,6 +102,21 @@ export class Sound {
   bounce(v) { if (this.on) { v = 2 * clamp(v / 6, .05, 1); this.tone('sine', 250 * rand(.95, 1.05), 105, .5 * v, .001, .1); this.tone('triangle', 610, 480, .07 * v, .001, .06); this.hiss('lowpass', 900, .8, .3 * v, .001, .03); } }
   knock(speed) { if (this.on) { const v = clamp(speed / 9, .4, 1); this.tone('sine', 330, 120, .7 * v, .002, .1); this.hiss('bandpass', 700, .8, .5 * v, .002, .05); } }
   kick() { if (this.on) { this.tone('sine', 260, 90, .7, .002, .13); this.hiss('bandpass', 500, .8, .22, .06, .25, { slide: 1500, delay: .02 }); } }
+  // the side gate: a dry little squeak from the hinge, then a light clank as the latch drops. v: quieter from far away
+  squeak(v = 1) {
+    if (!this.on) return; const k = rand(.94, 1.07);
+    for (const [at, f0, f1, len, a] of [[0, 980, 1420, .11, .7], [.12, 1250, 1900, .16, 1]]) {
+      this.tone('triangle', f0 * k, f1 * k, .13 * a * v, .02, len, { delay: at }); this.tone('sawtooth', f0 * k * 1.006, f1 * k * 1.012, .022 * a * v, .02, len, { delay: at });
+      this.hiss('bandpass', f0 * 2.4 * k, 6, .16 * a * v, .015, len, { delay: at, slide: f1 * 2.4 * k });
+    }
+  }
+  clank(v = 1) {
+    if (!this.on) return; const k = rand(.96, 1.05);
+    for (const at of [0, .075]) {
+      const a = v * (at ? .45 : 1); this.hiss('bandpass', 3200, 1.4, .5 * a, .001, .025, { delay: at }); this.tone('sine', 210, 130, .22 * a, .001, .06, { delay: at });
+      for (const [f, g, len] of [[1130, .13, .22], [1890, .10, .17], [2960, .07, .12], [4370, .045, .07]]) this.tone('sine', f * k, f * k * .995, g * a, .001, len, { delay: at });
+    }
+  }
   click() { if (this.on) this.tone('triangle', 900, 1250, .16, .003, .06); }
 
   // ---------- title music, all bells: a clear tone, its octave, and a glassy edge that dies away first

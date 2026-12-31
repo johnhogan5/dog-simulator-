@@ -9,8 +9,10 @@ import { Title } from './title.js';
 import { Particles } from './particles.js';
 import { RedBall } from './ball.js';
 import { Sound } from './audio.js';
-import { fetchAll, loadModel, loaderOf, loadPlace, addSolids, leaves } from './scene.js';
-import { surfaceAt } from './surfaces.js';
+import { fetchAll, loadModel, loaderOf, loadPlace, addSolids, fadeAlone, leaves } from './scene.js';
+import { surfaceAt, layStones } from './surfaces.js';
+import { Gate } from '../gate.js';
+import { Finder } from './finder.js';
 import { clamp, ease, lerp, smooth, wrap } from './util.js';
 
 const $ = id => document.getElementById(id);
@@ -43,7 +45,7 @@ async function boot() {
   const scene = new THREE.Scene(), cam3 = new THREE.PerspectiveCamera(54, 2, .07, 260);
   const place = await loadPlace(scene, renderer, files['house_and_yard.glb']);
   progress('build', .4, 'Waking Ro'); await breathe();
-  const terrain = makeTerrain(json), physics = new Physics(terrain);
+  const terrain = makeTerrain(json), physics = new Physics(terrain), gate = new Gate(place); layStones(json.gate.stepping_stones); fadeAlone(gate.part);
   addSolids(place, physics, terrain); physics.step();
   progress('build', .7, 'Waking Ro'); await breathe();
 
@@ -61,12 +63,13 @@ async function boot() {
   const shade = shadeMap(place);
 
   // ---------- size and sharpness
-  const cap = Math.min(window.devicePixelRatio || 1, 2); let ratio = +params.get('ratio') || cap;
+  let finder = null; const cap = Math.min(window.devicePixelRatio || 1, 2); let ratio = +params.get('ratio') || cap;
   function resize() {
     const w = innerWidth, h = innerHeight; $('brand').style.setProperty('--k', (h > w ? Math.min(1, w / 400) : clamp((h - 20) / 285, .5, 1.5)).toFixed(3));
     renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
-    cam3.aspect = w / h; cam3.updateProjectionMatrix();
+    cam3.aspect = w / h; cam3.updateProjectionMatrix(); finder?.measure();
   }
+  finder = new Finder($('finder'), () => [el.stick, el.sprint, el.jump, el.bark, el.ball, el.tricks, el.mute, $('full'), ...(document.body.classList.contains('tricks') ? TRICKS.map(k => el[k]) : [])]);
   addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); resize();
   // If the phone cannot keep up, thin her fur first, then draw slightly fewer pixels.
   let slow = 0, frames = 0, capped = 0, watching = true, fur = +(params.get('fur') ?? 10); if (fur < 10) ro.setFur(fur);
@@ -153,6 +156,10 @@ async function boot() {
     ro.object.updateMatrixWorld(true); groundTilt(ro.shadow, terrain, at.x, at.z, floor + .012);
     ball.draw(a);
     if (playing) follow.update(dog, at.x, at.y, at.z, heading, input.looking, dt); else title.look();
+    cam3.updateMatrixWorld(); v.set(at.x, at.y + .42, at.z).applyMatrix4(cam3.matrixWorldInverse); leaves.clear.value.set(v.x, v.y, v.z, playing ? 1 : 0);
+
+    const said = gate.update(dt, dog.pos);
+    if (said && playing) { const near = 1 / Math.max(1, Math.hypot(at.x - gate.middle.x, at.z - gate.middle.z) * .4); if (said === 'open') sound.squeak(near); else sound.clank(near); }
 
     // paws on the ground: sound, and whatever they throw up
     const run = playing ? smooth(3.4, 6.8, dog.speed) : 0;
@@ -186,7 +193,7 @@ async function boot() {
   // ---------- bark and tricks
   function woof() { barkAt = clock; bored = 0; ro.bark(); sound.bark(); }
   function bark() { if (clock - barkAt >= .33) woof(); else again = barkAt + .33; }      // a quick second tap barks twice
-  const menu = open => { document.body.classList.toggle('tricks', open); el.tricks.setAttribute('aria-expanded', open); };
+  const menu = open => { document.body.classList.toggle('tricks', open); finder.measure(); el.tricks.setAttribute('aria-expanded', open); };
   function doTricks(dt) {
     const steering = Math.hypot(input.x, input.y) > .12, open = document.body.classList.contains('tricks');
     if (input.take('tricks')) { menu(!open); sound.click(); } else if (open && (steering || !dog.grounded)) menu(false);
@@ -200,21 +207,9 @@ async function boot() {
 
   // ---------- on-screen helpers
   let word = '';
-  const finder = $('finder'), arrow = finder.querySelector('i');
-  function hud() {
+  function hud(dt) {
     const w = ball.action(dog); if (w !== word) { word = w; $('ballword').textContent = w; el.ball.classList.toggle('near', w === 'Push'); }
-    const far = ball.distance(dog); v.copy(ball.mesh.position).project(cam3);
-    const behind = v.z > 1, W = innerWidth, H = innerHeight; let x = (behind ? -v.x : v.x) * W / 2, y = (behind ? v.y : -v.y) * H / 2;
-    const mx = W / 2 - 34, my = H / 2 - 34, off = behind || Math.abs(x) > mx || Math.abs(y) > my, show = off || far > 6;
-    finder.classList.toggle('show', show); if (!show) return;
-    let turn = Math.PI / 2;
-    if (off) {
-      const k = Math.max(Math.abs(x) / mx, Math.abs(y) / my, .001); turn = Math.atan2(y, x);
-      if (behind || k > 1) { x /= k; y /= k; }
-      if (y > -H * .06) x = clamp(x, 170 - W / 2, W / 2 - 220);      // stay out from under the thumbs
-    } else y -= 26;
-    arrow.style.setProperty('--turn', turn + 'rad');
-    finder.style.transform = `translate(${(x + W / 2).toFixed(1)}px, ${(y + H / 2).toFixed(1)}px)`;
+    finder.update(ball.mesh.position, ball.distance(dog), cam3, dt);
   }
 
   function onPlay() {
@@ -241,7 +236,7 @@ async function boot() {
   advance(STEP); await renderer.compileAsync(scene, cam3); renderer.render(scene, cam3);
   progress('build', 1, 'Ready'); document.body.classList.replace('loading', 'ready');
   last = performance.now(); requestAnimationFrame(frame);
-  window.game = { dog, ro, title, ball, input, follow, terrain, get fur() { return fur; }, sound, renderer, advance, scene, camera: cam3, get ratio() { return ratio; }, set ratio(r) { ratio = r; resize(); } };   // for tests
+  window.game = { gate, finder, leaves, leafy: physics.leaves, dog, ro, title, ball, input, follow, terrain, get fur() { return fur; }, sound, renderer, advance, scene, camera: cam3, get ratio() { return ratio; }, set ratio(r) { ratio = r; resize(); } };   // for tests
 }
 
 const rand2 = (a, b) => a + Math.random() * (b - a);
