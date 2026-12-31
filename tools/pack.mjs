@@ -9,5 +9,5 @@ for (const f of ['house_and_yard.glb', 'dog.glb', 'ball.glb', 'bark1.wav', 'bark
   fs.writeFileSync(path.join(out, path.parse(f).name + '.json'), JSON.stringify(fs.readFileSync(path.join(root, f)).toString('base64')));
 const page = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), body = '<body class="loading">';
 if (!page.includes(body)) throw new Error('index.html changed, update this script');
-fs.writeFileSync(path.join(out, 'index.html'), page.replace(body, '<body class="loading" data-packed>'));
+fs.writeFileSync(path.join(out, 'index.html'), page.replace(body, '<body class="loading" data-packed>').replace(/<link rel="(apple-touch-icon|manifest)".*\n/g, ''));
 for (const l of ['three', 'rapier']) fs.renameSync(path.join(out, 'vendor', l, 'LICENSE'), path.join(out, 'vendor', l, 'LICENSE.txt'));

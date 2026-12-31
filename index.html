@@ -11,6 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="Ro Simulator">
 <meta name="theme-color" content="#cfe0ec">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐕</text></svg>">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="loading">
@@ -31,6 +33,7 @@
 
 <div id="lid" aria-hidden="true"><i></i><i></i></div>
 <div id="title">
+  <div id="brand">
   <h1 id="logo" aria-label="Ro Simulator">
     <span class="big2" aria-hidden="true">
       <svg class="letter one" viewBox="-34 -34 146 176"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path class="deep" d="M8 104V8h30a28 28 0 0 1 0 56H8m30 0 32 40"/><path class="edge" d="M8 96V0h30a28 28 0 0 1 0 56H8m30 0 32 40"/><path class="face" d="M8 96V0h30a28 28 0 0 1 0 56H8m30 0 32 40"/><path class="glow" d="M-2 88V-9h38a30 30 0 0 1 22 8"/></g></svg>
@@ -39,9 +42,12 @@
     <span class="word" aria-hidden="true"><b style="--i:0" data-c="S">S</b><b style="--i:1" data-c="i">i</b><b style="--i:2" data-c="m">m</b><b style="--i:3" data-c="u">u</b><b style="--i:4" data-c="l">l</b><b style="--i:5" data-c="a">a</b><b style="--i:6" data-c="t">t</b><b style="--i:7" data-c="o">o</b><b style="--i:8" data-c="r">r</b></span>
   </h1>
   <button id="start">Press Start</button>
+  </div>
+  <p id="tip">For full screen: tap Share, then Add to Home Screen</p>
   <p class="keys">WASD to move, Shift to sprint, Space to jump, B to bark, E for the ball, T for tricks</p>
 </div>
 
+<button id="full" aria-label="Full screen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 <button id="mute" aria-label="Sound on or off">
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><g class="waves"><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a7.8 7.8 0 0 1 0 11"/></g><path class="cross" d="M16 9.5l5 5m0-5l-5 5"/>

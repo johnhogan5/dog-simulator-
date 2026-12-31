@@ -1,0 +1,16 @@
+{
+  "name": "Ro Simulator",
+  "short_name": "Ro Simulator",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "start_url": "./",
+  "background_color": "#f0dcae",
+  "theme_color": "#35b5e5",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

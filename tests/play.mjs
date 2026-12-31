@@ -19,6 +19,7 @@ const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, de
 const page = await ctx.newPage(); const errors = [];
 page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && errors.push(m.text())); page.on('requestfailed', r => errors.push('failed ' + r.url()));
 page.on('request', r => { if (!r.url().startsWith(url) && !/^(data|blob):/.test(r.url())) errors.push('outside request ' + r.url()); });
+if (!process.argv[1].endsWith('strip.mjs')) await page.addInitScript(() => { Element.prototype.requestFullscreen = async () => {}; });      // keep the window the size we set
 export const cdp = await ctx.newCDPSession(page);
 const shot = n => page.screenshot({ path: `${out}/${n}.png` });
 const state = () => page.evaluate(() => { const g = window.game, p = g.dog.pos; return { x: p.x, y: p.y, z: p.z, speed: g.dog.speed, yaw: g.follow.yaw, grounded: g.dog.grounded, near: g.ball.noseGap(g.dog), pose: g.ro.pose, bx: g.ball.pos.x, by: g.ball.pos.y, bz: g.ball.pos.z, surface: g.dog.surface, word: document.getElementById('ballword').textContent, t: performance.now() }; });

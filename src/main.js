@@ -63,7 +63,7 @@ async function boot() {
   // ---------- size and sharpness
   const cap = Math.min(window.devicePixelRatio || 1, 2); let ratio = +params.get('ratio') || cap;
   function resize() {
-    const w = innerWidth, h = innerHeight; $('logo').style.setProperty('--k', (h > w ? Math.min(1, w / 400) : clamp(h / 390, .75, 1.5)).toFixed(3));
+    const w = innerWidth, h = innerHeight; $('brand').style.setProperty('--k', (h > w ? Math.min(1, w / 400) : clamp((h - 20) / 285, .5, 1.5)).toFixed(3));
     renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
     cam3.aspect = w / h; cam3.updateProjectionMatrix();
   }
@@ -220,14 +220,21 @@ async function boot() {
   function onPlay() {
     cam3.clearViewOffset(); ro.trick('up'); follow.snap(start[0], dog.pos.y, start[2], face); input.clear(); bored = 0;
   }
-  $('tap').addEventListener('click', () => { sound.start(); title.begin(); });
+  // Full screen. iPhone only allows it for a game opened from the Home Screen, so say how when that would work.
+  const page = document.documentElement, canFull = document.fullscreenEnabled || document.webkitFullscreenEnabled, alone = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  const isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const fill = async () => { try { await (page.requestFullscreen ? page.requestFullscreen({ navigationUI: 'hide' }) : page.webkitRequestFullscreen()); await screen.orientation?.lock?.('landscape'); } catch { /* refused, play on as we are */ } };
+  document.body.classList.toggle('canfull', !!canFull && !alone);
+  document.body.classList.toggle('tip', !canFull && !alone && 'standalone' in navigator && window.top === window);
+  $('full').addEventListener('click', () => isFull() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : fill());
+  $('tap').addEventListener('click', () => { sound.start(); if (canFull && !alone && matchMedia('(pointer: coarse)').matches) fill(); title.begin(); });
   $('title').addEventListener('click', () => { title.phase === 'intro' ? title.skip() : title.start(); });      // Press Start, or anywhere
   addEventListener('keydown', e => {
     if (e.repeat || !title.active || !/^(Enter|Space)$/.test(e.code)) return; e.preventDefault();
     if (title.phase === 'off') { if (document.body.classList.contains('ready')) { sound.start(); title.begin(); } } else if (title.phase === 'intro') title.skip(); else title.start();
   });
   // iPhone can silence sound after a call or a lock screen, any touch brings it back
-  addEventListener('pointerup', () => sound.ctx && sound.ctx.state !== 'running' && sound.start());
+  addEventListener('pointerup', () => sound.ctx && !sound.awake && sound.start());
   document.addEventListener('visibilitychange', () => { last = performance.now(); sound.sleep(document.hidden); });
 
   progress('build', .9, 'Waking Ro'); await breathe();

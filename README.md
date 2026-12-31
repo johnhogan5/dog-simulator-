@@ -20,6 +20,8 @@ The ball is too big to carry. Trot up to it and she pushes it with her nose, or 
 ## Run it
 Plain static files, nothing to build. From this folder: `npm start`, then open `http://localhost:8080`. Any static web host works too. Opening `index.html` straight from disk does not.
 
+**Full screen on iPhone:** open the game from your own web address in Safari, tap Share, then Add to Home Screen, and start it from that icon. Safari itself never lets a page hide its bars.
+
 For a host that refuses `.glb` or `.wav` files, `node tools/pack.mjs <folder>` makes a copy that works there.
 
 ## Where things are
@@ -32,6 +34,7 @@ For a host that refuses `.glb` or `.wav` files, `node tools/pack.mjs <folder>` m
 ## Tests
 - `npm test` movement over the whole map
 - `node tests/route.mjs <folder> 1 trot` (or `sprint`) front lawn to back lawn and back with real touches at 844 x 390
+- `node tests/strip.mjs <folder> 1` nothing cut off or overlapping at the sizes an iPhone gives
 - `node tests/controls.mjs <folder> 1` every button, two thumbs at once, tricks, the ball
 - `node tests/title.mjs <folder> 1` intro and menu, `node tests/camera.mjs <folder> 1` camera and kicks, `node tests/sound.mjs <folder> 1` sounds
 

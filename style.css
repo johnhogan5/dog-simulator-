@@ -22,7 +22,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 #ball.near { background: #d3202c; }
 #bark { right: calc(max(var(--r), 12px) + 18px); bottom: calc(var(--b) + 126px); }
 #mute { position: absolute; top: calc(var(--t) + 10px); right: calc(max(var(--r), 12px) + 6px); width: 44px; height: 44px; color: #fff; display: none; align-items: center; justify-content: center; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
-.intro #mute, .menu #mute, .playing #mute { display: flex; } .cross { display: none; } .muted .cross { display: inline; } .muted .waves { display: none; }
+.intro #mute, .menu #mute, .playing #mute { display: flex; }
+#full { position: absolute; top: calc(var(--t) + 10px); right: calc(max(var(--r), 12px) + 54px); width: 44px; height: 44px; color: #fff; display: none; align-items: center; justify-content: center; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
+.canfull:is(.intro, .menu, .playing) #full { display: flex; } .cross { display: none; } .muted .cross { display: inline; } .muted .waves { display: none; }
 
 #tricks { width: 60px; height: 60px; right: calc(max(var(--r), 12px) + 21px); bottom: calc(var(--b) + 201px); font-size: 14px; }
 .tricks #tricks { background: rgba(255,255,255,.92); color: #2b2114; }
@@ -30,6 +32,18 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .tricks #trickmenu { transform: none; opacity: 1; pointer-events: auto; visibility: visible; transition-delay: 0s; }
 #trickmenu button { height: 48px; border-radius: 24px; background: rgba(255,255,255,.92); color: #2b2114; font-weight: 700; font-size: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 #trickmenu button.on { background: #ffc93c; transform: scale(.95); }
+
+/* a short strip of screen, as inside Safari with its bars showing: two low rows instead of a tall stack */
+@media (orientation: landscape) and (max-height: 345px) {
+  .round, #tricks { width: 56px; height: 56px; font-size: 14px; } #sprint { width: 82px; height: 82px; font-size: 16px; }
+  #sprint { right: calc(max(var(--r), 8px) + 6px); bottom: calc(var(--b) + 8px); } #jump { right: calc(max(var(--r), 8px) + 98px); bottom: calc(var(--b) + 10px); }
+  #bark { right: calc(max(var(--r), 8px) + 14px); bottom: calc(var(--b) + 98px); } #ball { right: calc(max(var(--r), 8px) + 80px); bottom: calc(var(--b) + 84px); } #tricks { right: calc(max(var(--r), 8px) + 146px); bottom: calc(var(--b) + 84px); }
+  #trickmenu { grid-template-columns: repeat(4, 84px); gap: 6px; right: calc(max(var(--r), 8px) + 62px); bottom: auto; top: calc(var(--t) + 6px); transform-origin: 80% 100%; } #trickmenu button { height: 44px; font-size: 15px; }
+  .canfull #trickmenu { right: calc(max(var(--r), 8px) + 106px); }
+  #stick { width: 100px; height: 100px; bottom: calc(var(--b) + 14px); left: calc(max(var(--l), 10px) + 8px); } #knob { width: 44px; height: 44px; margin: -22px; }
+  #mute, #full { top: calc(var(--t) + 4px); }
+  #paws svg { width: 28px; height: 28px; }
+}
 
 /* where is the ball */
 #finder { position: absolute; left: 0; top: 0; width: 30px; height: 30px; margin: -15px; pointer-events: none; opacity: 0; transition: opacity .2s; }
@@ -45,7 +59,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .open #lid i:first-child { transform: translateY(-102%); } .open #lid i:last-child { transform: translateY(102%); }
 #title { position: absolute; inset: 0; display: none; cursor: pointer; }
 .intro #title, .menu #title { display: block; }
-#logo { position: absolute; left: 50%; top: 46%; width: 340px; margin-left: -170px; font-size: 46px; line-height: 1; text-align: center; transform: translateY(-50%) scale(var(--k, 1)); transition: transform .55s cubic-bezier(.35,1.35,.5,1); }
+#brand { position: absolute; left: 50%; top: 50%; width: 340px; margin-left: -170px; transform: translateY(-50%) scale(var(--k, 1)); transition: transform .55s cubic-bezier(.35,1.35,.5,1); }
+#logo { font-size: 46px; line-height: 1; text-align: center; }
 .big2 { display: flex; justify-content: center; } .letter { height: 172px; width: auto; display: block; visibility: hidden; transform-origin: 50% 92%; } .two { margin-left: -14px; }
 .l1 .one, .l2 .two { visibility: visible; animation: drop .85s linear both; }
 .deep { stroke: #2d1a08; stroke-width: 54; } .edge { stroke: #4a2c10; stroke-width: 54; } .face { stroke: #ffc31f; stroke-width: 34; } .glow { stroke: #fff; stroke-width: 7; opacity: .75; stroke-linecap: round; }
@@ -55,17 +70,17 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .word b { position: relative; display: inline-block; font-weight: 900; visibility: hidden; } .l3 .word b { visibility: visible; animation: pop .38s calc(var(--i) * 45ms) cubic-bezier(.3,1.9,.5,1) backwards; }
 @keyframes drop { 0% { transform: translateY(-105vh) scale(.92,1.1); } 40% { transform: translateY(0) scale(1.2,.74); animation-timing-function: ease-out; } 58% { transform: translateY(-20%) scale(.94,1.08); animation-timing-function: ease-in; } 74% { transform: translateY(0) scale(1.08,.9); animation-timing-function: ease-out; } 86% { transform: translateY(-5%) scale(.99,1.02); animation-timing-function: ease-in; } 100% { transform: none; } }
 @keyframes pop { from { transform: translateY(40%) scale(0); } to { transform: none; } }
-#start { position: absolute; left: 50%; bottom: calc(var(--b) + 26px); width: 260px; margin-left: -130px; height: 56px; color: #fff; font-weight: 800; font-size: 25px; letter-spacing: .02em; -webkit-text-stroke: 6px #4a2c10; paint-order: stroke fill; visibility: hidden; }
+#start { display: block; width: 260px; margin: 8px auto 0; height: 50px; color: #fff; font-weight: 800; font-size: 28px; letter-spacing: .02em; -webkit-text-stroke: 7px #4a2c10; paint-order: stroke fill; visibility: hidden; }
 .menu #start { visibility: visible; animation: blink 1.2s steps(1) infinite; }
 .leaving #start { animation-duration: .14s; }
 @keyframes blink { 0%, 62% { opacity: 1; } 63%, 100% { opacity: 0; } }
 .keys { display: none; position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; color: #fff; font-size: 14px; font-weight: 600; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
 @media (hover: hover) and (pointer: fine) { .menu .keys { display: block; } }
-@media (orientation: landscape) {
-  .open #logo { transform: translate(-23vw, -50%) scale(var(--k, 1)); }
-  #start { left: 27%; }
-}
-@media (orientation: portrait) { .open #logo { top: 27%; } #start { bottom: 9%; } }
+#tip { display: none; position: absolute; left: 0; right: 0; bottom: calc(var(--b) + 5px); text-align: center; color: #fff; font-size: 13px; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+.tip.menu #tip { display: block; }
+@media (max-height: 420px) { .menu .keys { display: none; } }
+@media (orientation: landscape) { #tip { left: 50%; } .open #brand { transform: translate(-23vw, -50%) scale(var(--k, 1)); } }
+@media (orientation: portrait) { .open #brand { top: 27%; } }
 
 /* loading */
 #loading { position: absolute; inset: 0; background: #f0dcae; color: #5a4220; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; transition: opacity .6s; }

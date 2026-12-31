@@ -20,10 +20,9 @@ export class Sound {
 
   // Must run inside a tap, or iPhone keeps it silent.
   start() {
-    if (this.ctx) { this.ctx.resume(); return; }
+    this.beatSilentSwitch(); if (this.ctx) { this.ctx.resume(); return; }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older Safari */ }
-    const c = this.ctx = new A({ latencyHint: 'interactive' });
+    const c = this.ctx = new A({ latencyHint: 'interactive' }); this.beatSilentSwitch();
     this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : .9;
     const press = c.createDynamicsCompressor(); press.threshold.value = -14; press.ratio.value = 5; press.release.value = .15;
     this.out.connect(press).connect(c.destination);
@@ -40,7 +39,21 @@ export class Sound {
     c.resume();
     c.onstatechange = () => { if (c.state === 'interrupted' && !document.hidden) c.resume(); };
   }
-  sleep(yes) { if (this.ctx) yes ? this.ctx.suspend() : this.ctx.resume(); }
+  // iPhone's silent switch mutes game sound but not media. Ask to count as media, and since a page inside
+  // another page may be refused, also loop a moment of silence in a real audio player, which has the same effect.
+  beatSilentSwitch() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older Safari */ }
+    if (!this.ctx) return;
+    if (!this.hush) {
+      const rate = this.ctx.sampleRate, n = Math.round(rate / 2), b = new Uint8Array(44 + n * 2), d = new DataView(b.buffer), word = (at, s) => { for (let i = 0; i < 4; i++) b[at + i] = s.charCodeAt(i); };
+      word(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); word(8, 'WAVE'); word(12, 'fmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, rate, true); d.setUint32(28, rate * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); word(36, 'data'); d.setUint32(40, n * 2, true);
+      let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192));
+      this.hush = new Audio('data:audio/wav;base64,' + btoa(s)); this.hush.loop = true; this.hush.setAttribute('playsinline', ''); this.hush.setAttribute('x-webkit-airplay', 'deny');
+    }
+    this.hush.play().catch(() => { /* the next touch tries again */ });
+  }
+  get awake() { return this.ctx?.state === 'running' && !this.hush?.paused; }
+  sleep(yes) { if (!this.ctx) return; if (yes) { this.ctx.suspend(); this.hush?.pause(); } else { this.ctx.resume(); this.hush?.play().catch(() => {}); } }
   toggle() { this.muted = !this.muted; if (this.ctx) this.out.gain.setTargetAtTime(this.muted ? 0 : .9, this.ctx.currentTime, .03); return this.muted; }
   get on() { return this.ctx && this.ctx.state === 'running' && !this.muted; }
 
