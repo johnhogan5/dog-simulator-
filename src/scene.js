@@ -67,7 +67,9 @@ function swaying(material) {
 }
 
 export async function loadPlace(scene, renderer, buffer) {
-  const gltf = await new GLTFLoader().parseAsync(buffer, '');
+  // Plain image loading works under strict hosting rules, where fetching a blob: address may be refused.
+  const loader = new GLTFLoader().register(parser => { parser.textureLoader = new THREE.TextureLoader(parser.options.manager); return { name: 'plain_images' }; });
+  const gltf = await loader.parseAsync(buffer, '');
   const place = gltf.scene, sharp = Math.min(8, renderer.capabilities.getMaxAnisotropy()), seen = new Set();
   place.traverse(o => {
     if (!o.isMesh) return;

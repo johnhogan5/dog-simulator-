@@ -48,6 +48,8 @@ h1 { font-size: clamp(44px, 17vh, 96px); line-height: .92; font-weight: 800; let
 #paws svg.on { opacity: 1; }
 #loadtext { font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; text-align: center; padding: 0 24px; }
 #turn { position: absolute; inset: 0; background: #f0dcae; color: #5a4220; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 24px; font-weight: 700; font-size: 20px; }
+.upright #turn { display: none !important; }
+#upright { font-size: 16px; font-weight: 700; padding: 14px 22px; text-decoration: underline; text-underline-offset: 4px; }
 .phone { width: 54px; height: 96px; border: 5px solid; border-radius: 12px; animation: turn 2.4s ease-in-out infinite; }
 @keyframes turn { 0%, 25% { transform: none; } 55%, 100% { transform: rotate(-90deg); } }
 @media (orientation: portrait) and (max-width: 600px) { #turn { display: flex; } }

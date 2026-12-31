@@ -27,6 +27,7 @@ function progress(part, v, words = 'Fetching the yard') {
   $('loadtext').textContent = `${words}, ${p}%`;
   [...$('paws').children].forEach((e, i) => e.classList.toggle('on', p >= (i + 1) * 10 - 2));
 }
+$('upright').addEventListener('click', () => document.body.classList.add('upright'));     // for apps that do not rotate
 const breathe = () => new Promise(r => setTimeout(r, 0));
 
 async function boot() {

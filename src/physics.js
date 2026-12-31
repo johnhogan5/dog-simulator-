@@ -1,5 +1,5 @@
 // Rapier world: what the dog bumps into, what the ball bounces off, what the camera must not enter.
-import RAPIER from '../vendor/rapier/rapier.mjs';
+import RAPIER from '../vendor/rapier/rapier.js';
 import { STEP_UP } from './terrain.js';
 
 const G = { DOG_WALL: 1, SCENE: 2, BALL: 4, DOG: 8, EDGE: 16 };
