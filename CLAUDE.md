@@ -1,12 +1,18 @@
-# Dog simulator: build brief
+# Ro Simulator: build brief
 
-A silly, simple browser game. You are a yellow Lab running around a real house and yard. It must play well on an iPhone held sideways, in Safari, with thumbs.
+The game is called **Ro Simulator**. Ro is the dog. Use that name everywhere a player can see one: title, page title, home screen name, README.
+
+A silly, simple browser game. You are a yellow Lab (a real one, see `dog.glb`) running around a real house and yard. It must play well on an iPhone held sideways, in Safari, with thumbs.
 
 ## What is in this folder
 - `house_and_yard.glb`: the finished place, true size, in meters. Colors and photo textures are inside, already lit. Do not add shadows or lights to it, and do not rebuild it.
 - `world.json`: where the ground is, what is solid, what is a low bush, the lot corners and named spots.
 - `world.js`: small tested reader for `world.json` with `ground(x, z)`, `block(x, z)` and `canStand(x, z, y)`.
-- `preview.png`: how the camera and buttons should feel. The dog in it is only a stand-in.
+- `dog.glb`: the dog, finished. True size, facing -z, origin on the ground between her paws. About 53,000 triangles, 33 bones, 3.6 MB. Do not rebuild her, recolor her or swap in a simpler dog.
+- `real_dog.js`: loads her, grows her fur, blends her moves and tricks, adds her lights and shadow. How to use it is at the top of the file. Tested on three.js r147 and r188. Not the same thing as `src/dog.js`, which is the game's own movement code.
+- `bark1.wav`, `bark2.wav`: her real bark, cut from a home video. 0.3 s each.
+- `ball.glb`: her own ball, a mini red basketball with white seams, 17 cm across, origin at its center.
+- `preview.png`: how the camera and buttons should feel. The dog in it is an old stand-in, use `dog.glb`.
 
 Axes: x is right as seen from the street, y is up, the street is positive z and the backyard is negative z.
 
@@ -14,23 +20,52 @@ Model parts by name: `house`, `garage`, `patio_and_steps`, `outdoor_fireplace`, 
 
 ## Build first
 1. Three.js, plain static files, no server, no accounts. Keep every library in the repo.
-2. Dog: friendly low-poly yellow Lab, about 0.6 m at the shoulder, red collar. Animate idle, walk, sprint, jump, sit and a wagging tail. Build it in code from simple shapes.
+2. Dog: use `loadDog()` from `real_dog.js`. Do not make your own dog. Call `dog.update(dt, {speed, grounded, vy, groundY})` every frame and she picks idle, walk, trot, sprint or jump by herself. `dog.bark()`, `dog.nudge()`, `dog.dig()` and `dog.trick('sit' | 'lie' | 'paw' | 'spin')` do the rest.
 3. Camera behind and a little above the dog. It turns smoothly and never goes through walls or under the ground.
 4. Touch: left thumb joystick to move, drag anywhere on the right to look, big Sprint button (hold), Jump, Bark. Keyboard too: WASD or arrows, Shift, Space, B.
 5. Movement: about 2 m/s trotting, 7 m/s sprinting. Follow `ground()` for height. Slide along solid things instead of sticking. Step up 0.33 m by walking, jump higher than that, drop off walls freely. Low bushes slow the dog and rustle.
 6. Keep the dog on the map. The street is the edge.
-7. Start at the `front_lawn` spot facing the front door, with a Start button that also turns sound on. Make the bark and other sounds in code.
+7. Start at the `front_lawn` spot facing the front door, with a Start button that also turns sound on. Make the sounds in code, except the bark, which is a recording of her.
 8. Loading screen with real progress. The model is about 19 MB.
 
 ## Then add, one at a time
-- Tennis ball: throw it, chase it, bring it back.
+- Her red ball (`ball.glb`): it is too big to carry, so she chases it, pounces and pushes it with her nose. Call `dog.nudge()` when her nose is about 0.35 m away and knock the ball forward 0.2 s later. A Ball button kicks it back out for her.
 - Squirrels that bolt when you get close.
 - Zoomies meter that fills while sprinting.
 - Hidden bones at the named spots, with a counter.
-- Dig in the garden beds.
+- Dig in the garden beds (`dog.dig(true)` while the button is held).
+
+## The dog, in detail
+- Size: about 0.6 m at the shoulder, 0.76 m to the top of her head, 1.07 m from nose to tail tip. Nose sits about 0.5 m ahead of the origin.
+- Swapping her into the game that is already built (`src/`):
+  - `src/dog.js`, `src/physics.js` and `src/terrain.js` stay as they are. She replaces `src/dogmodel.js` and `src/doganim.js`; delete those two when nothing uses them.
+  - The game's heading 0 faces +z and hers faces -z. Set `dog.object.rotation.y = heading + Math.PI` or she runs backward.
+  - Each frame: `update(dt, {speed, grounded, vy, groundY, look})`. `look` is the point she turns her head to, such as the ball.
+  - `dog.steps` lists the paws that landed this frame. Use it for the paw sounds and grass bits that `anim.steps` feeds now.
+  - `dog.setLight(k)` replaces the game's `skyLight` and `sun` for her, so she still dims in the tree shade. Remove those two lights: hers light the ball as well, and two sets would wash her out. Turn on `renderer.shadowMap.enabled` for her shadow.
+  - She brings her own ground shadow, `dog.shadow`. Remove the old dog blob.
+  - `src/` hides the dog when the camera gets too close. Hide `dog.object` and `dog.shadow` the same way.
+  - `tools/pack.mjs` makes the copy for hosts that refuse `.glb`. It has to pack `dog.glb`, `ball.glb` and both bark files too, or the shared version will be missing them.
+- Moves in `dog.glb`: `idle`, `walk` (made for 1.1 m/s), `trot` (2.3 m/s), `sprint` (7 m/s), `jump`, `sit`, `sit_idle`, `lie`, `lie_idle`, `paw`, `nudge`, `dig`, plus `wag`, `bark` and `pant`, which play on top of the others. `rest` is the plain standing pose. All moves are in place: the game moves her. Spin is done by `real_dog.js`, once around in 1.2 s.
+- Sit and lie hold until she moves or `dog.trick('up')`. Paw makes her sit first. Moving or jumping cancels any trick.
+- `dog.mouth` and `dog.head` are points to attach things to.
+- If a phone struggles, lower the fur first: `loadDog({fur: 6})`, or `dog.setFur(6)` while playing. 10 looks best, 0 is smooth.
+- Collar: pink with a black clip. No name or number on it.
+
+## Title screen
+- Feel: switching on a handheld or a cube-shaped console in the early 2000s. Short, bright, bouncy, a bit silly. Make it original: no real console's logo, startup sound, lettering or music.
+- iPhone plays no sound until the first tap. So: loading, then a plain "Tap to start", then the intro with sound, then the menu.
+- Intro, about 4 seconds, any tap skips it: chunky "RO" letters drop in one by one and bounce, each with a chime note, "Simulator" pops in under them, the real Ro trots in, sits, tilts her head and barks once.
+- Menu: slow camera drift around the front yard behind the logo, Ro idling, a blinking "Press Start", a soft looping tune that fades out when play begins.
+- Jingle and tune are made in code with simple tones, bright and bell-like. The speaker button mutes them too.
+
+## Bark
+- Play `bark1.wav` or `bark2.wav`, picked at random, at 0.94 to 1.06 speed so two barks never sound the same. A quick double tap gives a double bark about 0.33 s apart.
+- Send a little of it to the outdoor echo that is already there. Call `dog.bark()` at the same moment.
+- Delete the old made-up bark.
 
 ## Rules
 - Aim for 60 frames a second on a recent iPhone. Cap pixel ratio at 2.
-- Do not show the street address or anyone's name in the game or the repo.
+- Do not show the street address or any person's name in the game or the repo. The dog's name, Ro, is fine.
 - The house is a solid shell. There is no inside yet.
 - Test on a 844 x 390 screen with touch, and check that you can run front lawn to back lawn and back again.
