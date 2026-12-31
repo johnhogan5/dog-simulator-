@@ -5,13 +5,14 @@ The game is called **Ro Simulator**. Ro is the dog. Use that name everywhere a p
 A silly, simple browser game. You are a yellow Lab (a real one, see `dog.glb`) running around a real house and yard. It must play well on an iPhone held sideways, in Safari, with thumbs.
 
 ## What is in this folder
-- `house_and_yard.glb`: the finished place, true size, in meters. Colors and photo textures are inside, already lit. Do not add shadows or lights to it, and do not rebuild it.
+- `house_and_yard.glb`: the finished place, true size, in meters. It holds plain colors only. `real_light.js` lights it, so do not add other lights or shadows to it, and do not rebuild it.
 - `world.json`: where the ground is, what is solid, what is a low bush, the lot corners and named spots.
 - `world.js`: small tested reader for `world.json` with `ground(x, z)`, `block(x, z)` and `canStand(x, z, y)`.
 - `gate.js`: opens and shuts the side gate by itself. How to use it is at the top of the file.
 - `dog.glb`: the dog, finished. True size, facing -z, origin on the ground between her paws. About 53,000 triangles, 33 bones, 3.6 MB. Do not rebuild her, recolor her or swap in a simpler dog.
+- `real_light.js`: the sun, sky, clouds, shadows, sunset, a short night, lamps, lit windows and the fire. How to use it is at the top of the file.
 - `real_ground.js`: real grass blades and mulch chips around the camera. How to use it is at the top of the file.
-- `real_dog.js`: loads her, grows her fur, blends her moves and tricks, adds her lights and shadow. How to use it is at the top of the file. Tested on three.js r147 and r188. Not the same thing as `src/dog.js`, which is the game's own movement code.
+- `real_dog.js`: loads her, grows her fur, blends her moves and tricks, adds her lights and shadow (`real_light.js` steers both). How to use it is at the top of the file. Tested on three.js r147 and r188. Not the same thing as `src/dog.js`, which is the game's own movement code.
 - `bark1.wav`, `bark2.wav`: her real bark, cut from a home video. 0.3 s each.
 - `ball.glb`: her own ball, a mini red basketball with white seams, 17 cm across, origin at its center.
 - `preview.png`: how the camera and buttons should feel. The dog in it is an old stand-in, use `dog.glb`.
@@ -25,7 +26,7 @@ The yard is made to be seen from dog height. The names above mean the same thing
 - Every part starting with `close_`: walls, stones, slabs, shingles, bark, windows, shutters and garage doors, each with real thickness.
 - Every part starting with `beyond_`: grass, street and sidewalk that carry on past the lot, so there is no hard edge.
 - `gate`: the door of the side gate, a part of its own with its origin on the hinge. Shut at `rotation.y = 0`.
-- `house_and_yard.glb` and `world.json` belong together. Always update both at once. The model is 23,166,520 bytes.
+- `house_and_yard.glb` and `world.json` belong together. Always update both at once. The model is 24,028,984 bytes.
 
 ## Build first
 1. Three.js, plain static files, no server, no accounts. Keep every library in the repo.
@@ -55,6 +56,24 @@ The yard is made to be seen from dog height. The names above mean the same thing
 - `tools/pack.mjs` has to copy `real_ground.js` too, next to `gate.js`.
 - Put the new size of `house_and_yard.glb` in `FILES` in `src/scene.js` for the loading bar.
 
+## Real sun, sky and night (new)
+The model no longer has sunlight painted into it. It looks flat and wrong until `real_light.js` is running, so do all of this in one go.
+- In `boot()` in `src/main.js`, after the dog, ball, `bits` and `cover` exist:
+  `const sun = new RealLight({ THREE, renderer, scene, camera: cam3, place, dog: ro, cover, world: json });`
+  `sun.add(ball.mesh); sun.add(bits.bits); sun.add(bits.puffs);`
+  Anything else added to the scene later needs `sun.add(it)` too, or it glows at night.
+- Every frame, call `sun.update(dt, at)` where `ro.setLight(...)` was called, after the camera and Ro have moved. `at` is her drawn position.
+- Delete what it replaces: `shadeMap`, the `light` variable and `ro.setLight(...)` in `src/main.js`; `sky()`, `scene.fog` and `scene.background` in `src/scene.js`. It sets tone mapping, turns on shadows and hides her old flat shadow by itself.
+- Put 24028984 in `FILES` in `src/scene.js` for the loading bar. `tools/pack.mjs` has to copy `real_light.js` too.
+- One day takes about 8 minutes. About a minute and a half of it is dark, with a sunset and a sunrise around it. Play starts in the afternoon. Do not make the night longer.
+- A small sun and moon button next to the speaker, same style, and the N key: `sun.skip()`. The sky races to night in about 4 seconds, or from night to morning. Show a moon while `sun.night < .5`, a sun otherwise. Include it in the checks in `tests/strip.mjs`.
+- Slow phone: after the fur is down to 6 and the grass to 0.5, call `sun.setQuality(0)`, then lower sharpness. Put it back to 1 where the other settings are put back.
+- `sun.night` goes from 0 to 1. Soft crickets made in code when it is above .6 would be nice, muted by the speaker button.
+- It draws the big parts in smaller pieces so nothing behind the camera costs anything. The whole parts stay under their own names but hidden, so collisions and the camera still find them.
+- The far trees and the oak sway by themselves now. Leave `swaying` in `src/scene.js` as it is, the two add up.
+- `world.json` has `lights`: where every lamp is. Nothing else in the game needs it.
+- `real_ground.js` changed as well, take the new one.
+
 ## Then add, one at a time
 - Her red ball (`ball.glb`): it is too big to carry, so she chases it, pounces and pushes it with her nose. Call `dog.nudge()` when her nose is about 0.35 m away and knock the ball forward 0.2 s later. A Ball button kicks it back out for her.
 - Squirrels that bolt when you get close.
@@ -69,7 +88,7 @@ The yard is made to be seen from dog height. The names above mean the same thing
   - The game's heading 0 faces +z and hers faces -z. Set `dog.object.rotation.y = heading + Math.PI` or she runs backward.
   - Each frame: `update(dt, {speed, grounded, vy, groundY, look})`. `look` is the point she turns her head to, such as the ball.
   - `dog.steps` lists the paws that landed this frame. Use it for the paw sounds and grass bits that `anim.steps` feeds now.
-  - `dog.setLight(k)` replaces the game's `skyLight` and `sun` for her, so she still dims in the tree shade. Remove those two lights: hers light the ball as well, and two sets would wash her out. Turn on `renderer.shadowMap.enabled` for her shadow.
+  - (Older note, `real_light.js` does this now.) `dog.setLight(k)` replaces the game's `skyLight` and `sun` for her, so she still dims in the tree shade. Remove those two lights: hers light the ball as well, and two sets would wash her out. Turn on `renderer.shadowMap.enabled` for her shadow.
   - She brings her own ground shadow, `dog.shadow`. Remove the old dog blob.
   - `src/` hides the dog when the camera gets too close. Hide `dog.object` and `dog.shadow` the same way.
   - `tools/pack.mjs` makes the copy for hosts that refuse `.glb`. It has to pack `dog.glb`, `ball.glb` and both bark files too, or the shared version will be missing them.
