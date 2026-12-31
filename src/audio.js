@@ -150,6 +150,22 @@ export class Sound {
     }
   }
 
+  // Night: three crickets, each at its own pitch and pace, on a loop that is made once. night: 0 to 1.
+  crickets(night) {
+    const c = this.ctx, v = clamp((night - .6) / .3, 0, 1);
+    if (!this.night) {
+      if (!v) return;
+      const len = 6, n = c.sampleRate * len, b = c.createBuffer(2, n, c.sampleRate), s = c.createBufferSource(), g = c.createGain(), [L, R] = [b.getChannelData(0), b.getChannelData(1)];
+      for (const [f, every, pulses, pan, a] of [[4350, .6, 3, .2, 1], [4720, .75, 4, .8, .7], [3980, 1, 2, .55, .55]]) for (let k = 0; k * every < len - .3; k++) {
+        const loud = a * rand(.75, 1), late = rand(0, .04); if (Math.random() < .12) continue;                       // now and then one misses a beat
+        for (let p = 0; p < pulses; p++) for (let i = 0, from = Math.floor((k * every + late + p * .042) * c.sampleRate), m = Math.floor(.026 * c.sampleRate); i < m; i++) { const x = Math.sin(Math.PI * i / m) ** 2 * Math.sin(6.2832 * f * i / c.sampleRate) * loud; L[from + i] += x * (1 - pan); R[from + i] += x * pan; }
+      }
+      s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(this.out); s.start(); this.night = { s, g };
+    }
+    this.night.g.gain.setTargetAtTime(v * .07, c.currentTime, .8);
+    if (night < .3) { this.night.s.stop(c.currentTime + 4); this.night = null; }
+  }
+
   wind() {
     const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = this.air = c.createGain(), l = c.createOscillator(), lg = c.createGain();
     s.buffer = this.noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = .035; l.frequency.value = .09; lg.gain.value = .014;
@@ -173,12 +189,14 @@ export class Sound {
     setTimeout(() => { g.disconnect(); pan.disconnect(); }, (end + 2) * 1000);
   }
 
-  update(dog, dt) {
+  update(dog, dt, night = 0) {
+    if (this.ctx?.state === 'running') this.crickets(night);
     if (this.song && this.ctx.state === 'running') this.playTune();
     if (!this.on) return;
     const t = this.ctx.currentTime;
     this.rush.gain.setTargetAtTime(clamp((dog.speed - 3) / 4, 0, 1) * .055, t, .12);
-    if (t > this.nextBird) { this.bird(); this.nextBird = t + (Math.random() < .3 ? rand(.3, .9) : rand(1.6, 5)); }
+    if (t > this.nextBird) { if (night < .5) this.bird();                                 // the birds sleep
+      this.nextBird = t + (Math.random() < .3 ? rand(.3, .9) : rand(1.6, 5)); }
     if (dog.puffed > .3 && dog.speed < 3.5 && t > this.nextPant) {
       this.inhale = !this.inhale; this.hiss('bandpass', this.inhale ? 1500 : 1050, 1.1, .055 * dog.puffed, .04, .1); this.nextPant = t + .163;
     }

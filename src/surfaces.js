@@ -8,8 +8,12 @@ const rect = (type, x0, x1, z0, z1) => poly(type, [x0, z0], [x1, z0], [x1, z1], 
 const SHAPES = [
   rect('stone', -1.4, 1.1, 0, 1.72),               // front steps
   rect('mulch', -4.2, -3.2, -14.6, -11.8),         // bed on the patio, by the house
+  rect('mulch', -6.15, -5.55, -8.7, -6.55),        // and the strip by the wall
   rect('stone', -11.3, -3.2, -15.85, -6.5),        // patio
-  rect('stone', -7.2, -4.7, -20.1, -15.8),         // back stairs
+  rect('stone', -7.6, -4.23, -20.2, -15.8),        // back stairs and the stone either side of them
+  rect('stone', -11.66, 2.45, -20.3, -19.66),      // capstones along the garden walls, lowest first
+  rect('stone', -11.47, -7.55, -19.05, -18.6), rect('stone', -4.76, 2.57, -18.6, -18.13), rect('stone', -11.47, -7.55, -17.83, -17.5),
+  rect('stone', 3.03, 4.92, -14.17, -12.14),       // steps to the side door
   rect('driveway', -14.1, 14.1, 18.25, 19.6),      // street
   rect('stone', -14.1, 14.1, 15.25, 16.95),        // sidewalk
   poly('stone', [5.75, 16.9], [9.6, 16.9], [9.8, 18.3], [5.4, 18.3]),     // driveway apron

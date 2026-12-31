@@ -1,8 +1,8 @@
 // The strips an iPhone really gives a page: inside Safari and Claude with every bar showing, and filling the screen.
 // Checks that nothing on screen is cut off or overlaps anything else.
-import { page, shot, check, errors, url, browser, server } from './play.mjs';
+import { page, settle, shot, check, errors, url, browser, server } from './play.mjs';
 const boxes = () => page.evaluate(() => {
-  const out = [], names = ['mute', 'full', 'stick', 'sprint', 'jump', 'bark', 'ball', 'tricks', 'sit', 'lie', 'paw', 'spin', 'logo', 'start', 'tip'];
+  const out = [], names = ['mute', 'sky', 'full', 'stick', 'sprint', 'jump', 'bark', 'ball', 'tricks', 'sit', 'lie', 'paw', 'spin', 'logo', 'start', 'tip'];
   for (const n of names) { const e = document.getElementById(n); if (!e.checkVisibility({ visibilityProperty: true })) continue; const inPlay = e.closest('#play'); if (inPlay && !document.body.classList.contains('playing')) continue; const r = e.getBoundingClientRect(); out.push({ n, l: r.left, t: r.top, r: r.right, b: r.bottom, round: getComputedStyle(e).borderRadius === '50%' }); }
   return out;
 });
@@ -16,17 +16,17 @@ function judge(list, w, h, where) {
 await page.goto(url + '?ratio=1&fur=4&every=3'); await page.waitForFunction('window.game', null, { timeout: 40000 }); await page.tap('#tap'); await page.waitForTimeout(600);
 check(await page.evaluate(() => !!document.fullscreenElement), 'fills the screen where the browser allows it'); await page.evaluate(() => document.exitFullscreen()); await page.waitForTimeout(400); await page.tap('#title'); await page.waitForFunction(() => game.title.phase === 'menu');
 const sizes = [[731, 238], [731, 210], [667, 260], [844, 320], [844, 390], [932, 430], [390, 740]];
-for (const full of [true, false]) for (const [w, h] of sizes) { await page.evaluate(f => { document.body.classList.toggle('canfull', f); document.body.classList.toggle('tip', !f); }, full); if (h > w) await page.evaluate(() => document.body.classList.add('upright')); await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(750); judge(await boxes(), w, h, 'menu'); if (!full && w === 731) { await page.waitForFunction(() => getComputedStyle(document.getElementById('start')).opacity === '1'); await shot(`menu_${h}`); } }
-await page.setViewportSize({ width: 731, height: 238 }); await page.waitForTimeout(700); await page.tap('#start'); await page.waitForFunction(() => game.title.phase === 'play'); await page.waitForTimeout(1500);
+for (const full of [true, false]) for (const [w, h] of sizes) { await page.evaluate(f => { document.body.classList.toggle('canfull', f); document.body.classList.toggle('tip', !f); }, full); if (h > w) await page.evaluate(() => document.body.classList.add('upright')); await page.setViewportSize({ width: w, height: h }); await settle(); judge(await boxes(), w, h, 'menu'); if (!full && w === 731) { await page.waitForFunction(() => getComputedStyle(document.getElementById('start')).opacity === '1'); await shot(`menu_${h}`); } }
+await page.setViewportSize({ width: 731, height: 238 }); await settle(); await page.tap('#start'); await page.waitForFunction(() => game.title.phase === 'play'); await page.waitForTimeout(1500);
 check(await page.evaluate(() => game.sound.awake), 'the silent player that beats the ringer switch is running');
-await shot('play_238'); await page.tap('#tricks'); await page.waitForTimeout(500); await shot('tricks_238');
-for (const full of [true, false]) for (const [w, h] of sizes) { await page.evaluate(f => { document.body.classList.toggle('canfull', f); document.body.classList.add('tricks'); }, full); await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350); judge(await boxes(), w, h, 'play'); }
+await shot('play_238'); await page.tap('#tricks'); await page.waitForTimeout(200); await settle(); await shot('tricks_238');
+for (const full of [true, false]) for (const [w, h] of sizes) { await page.evaluate(f => { document.body.classList.toggle('canfull', f); document.body.classList.add('tricks'); }, full); await page.setViewportSize({ width: w, height: h }); await settle(); judge(await boxes(), w, h, 'play'); }
 // Her ball in every direction, near and far: the marker must stay on screen and clear of every button and its label.
 for (const open of [false, true]) for (const [w, h] of sizes) {
-  await page.evaluate(o => { document.body.classList.add('canfull'); document.body.classList.toggle('tricks', o); }, open); await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350);
+  await page.evaluate(o => { document.body.classList.add('canfull'); document.body.classList.toggle('tricks', o); }, open); await page.setViewportSize({ width: w, height: h }); await settle();
   const bad = await page.evaluate(() => {
     const g = game, f = g.finder, V = f.v.constructor, p = g.ball.mesh.position.clone(), out = {}; let shown = 0; f.measure();
-    const taken = [...document.querySelectorAll('#play button, #stick, #mute, #full')].filter(e => e.checkVisibility({ visibilityProperty: true })).map(e => { const r = e.getBoundingClientRect(); return { n: e.id, l: r.left, t: r.top, r: r.right, b: r.bottom, c: Math.min(r.width, r.height) / 2 }; });
+    const taken = [...document.querySelectorAll('#play button, #stick, #mute, #sky, #full')].filter(e => e.checkVisibility({ visibilityProperty: true })).map(e => { const r = e.getBoundingClientRect(); return { n: e.id, l: r.left, t: r.top, r: r.right, b: r.bottom, c: Math.min(r.width, r.height) / 2 }; });
     for (let i = 0; i < 720; i++) for (const far of [1, 3, 7, 14, 25]) for (const y of [-1.5, 0, 1.5]) {
       const a = i * Math.PI / 360 * 2; p.set(g.dog.pos.x + Math.sin(a) * far, g.dog.pos.y + y, g.dog.pos.z + Math.cos(a) * far); f.update(p, far, g.camera, 1 / 60); if (!f.shown) continue; shown++;
       const m = f.box.style.transform.match(/-?[\d.]+/g).map(Number); if (!(m[0] > 24 && m[1] > 24 && m[0] < innerWidth - 24 && m[1] < innerHeight - 24)) out['off screen'] = 1;

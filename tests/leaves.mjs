@@ -1,6 +1,7 @@
 // Runs the game wild, and scores each settled view with the real triangles: how much leaf, wall and ground is close to the eye or in front of Ro.
 import { begin, page, check, errors, browser, server } from './play.mjs';
 await begin('?ratio=1&every=100000&fur=0');
+await page.evaluate(() => { game.sun.draw = () => {}; });      // nothing is drawn here, so skip the shadow pictures too
 const r = await page.evaluate(async () => {
   const THREE = await import('/vendor/three/three.module.js'), g = game, T = g.terrain, place = g.scene.children.find(o => o.getObjectByName?.('plants'));
   // leaf points on a fine grid, from the triangles themselves
@@ -9,7 +10,7 @@ const r = await page.evaluate(async () => {
     for (let i = 0; i < ix.length; i += 3) { a.fromBufferAttribute(p, ix[i]); if (Math.abs(a.x) > 17 || a.z > 23 || a.z < -34 || a.y > 5) continue; b.fromBufferAttribute(p, ix[i + 1]); c.fromBufferAttribute(p, ix[i + 2]);
       const m = Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), a.distanceTo(c)) / .08)); for (let u = 0; u <= m; u++) for (let v = 0; v <= m - u; v++) { q.copy(a).multiplyScalar(1 - (u + v) / m).addScaledVector(b, u / m).addScaledVector(c, v / m); leaf.add(key(q.x, q.y, q.z)); } } }
   const inLeaf = (x, y, z) => leaf.has(key(x, y, z));
-  const down = new THREE.Raycaster(), grounds = ['ground_grass', 'ground_mulch', 'ground_driveway', 'ground_sidewalk', 'ground_walk', 'beyond_grass', 'beyond_street', 'beyond_sidewalk'].map(n => place.getObjectByName(n)); grounds.forEach(o => { o.updateMatrixWorld(true); });
+  const down = new THREE.Raycaster(), grounds = ['ground_grass', 'ground_mulch', 'ground_driveway', 'ground_sidewalk', 'ground_walk', 'beyond_grass', 'beyond_street', 'beyond_sidewalk', 'ground_side'].map(n => place.getObjectByName(n)); grounds.forEach(o => { o.updateMatrixWorld(true); });
   const out = { n: 0, eyeInLeaf: 0, nearLeaf: 0, blocked: 0, low: 0, low2: 0, minUp: 9, tight: 0, hidden: 0, worst: [] }; let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const homes = Object.values(T.spots).concat([[-11, 0, -2], [11, 0, 0], [0, 0, 3.2], [-2, 0, -17.5], [8, 0, -10], [-9, 0, 4], [1, 0, -16], [-11, 0, -18]]);
   const keys = g.input.keys;

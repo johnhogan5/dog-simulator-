@@ -1,6 +1,7 @@
 // Runs several minutes of game at full speed without drawing. Measures the camera and where thrown balls end up.
 import { begin, page, check, errors, url, browser, server, shot } from './play.mjs';
 await begin('?ratio=.4&every=100000&fur=0');
+await page.evaluate(() => { game.sun.draw = () => {}; });      // nothing is drawn here, so skip the shadow pictures too
 const r = await page.evaluate(() => {
   const g = game, keys = g.input.keys, out = { n: 0, tight: 0, hidden: 0, under: 0, jump: 0, min: 9, blocked: 0, where: {}, ms: 0 }; let last = null, seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const t0 = performance.now();

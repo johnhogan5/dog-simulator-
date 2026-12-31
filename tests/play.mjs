@@ -57,6 +57,10 @@ const lockstep = () => page.evaluate(() => new Promise(done => {
   window.step = ms => { for (let left = ms; left > .1; left -= 1000 / 60) tick(1000 / 60); }; real(() => {});
 }));
 const step = ms => page.evaluate(m => window.step(m), ms);
+// Waits in game time, so a machine that draws slowly gets the same game.
+const pass = async ms => { const until = await page.evaluate(m => game.sun.clock + m / 1000, ms); await page.waitForFunction(t => game.sun.clock >= t, until, { timeout: 60000 }); };
+// Until buttons and letters have finished sliding into place.
+const settle = async () => { await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await page.waitForFunction(() => !document.getAnimations().some(a => a instanceof CSSTransition && a.playState !== 'finished')); };
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) process.exitCode = 1; };
 
-export { lockstep, step, begin, page, shot, state, touch, lift, center, steer, check, errors, url, out, browser, server, findPath, STICK };
+export { lockstep, step, pass, settle, begin, page, shot, state, touch, lift, center, steer, check, errors, url, out, browser, server, findPath, STICK };

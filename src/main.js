@@ -13,11 +13,12 @@ import { fetchAll, loadModel, loaderOf, loadPlace, addSolids, fadeAlone, leaves 
 import { surfaceAt, layGround } from './surfaces.js';
 import { Gate } from '../gate.js';
 import { RealGround } from '../real_ground.js';
+import { RealLight } from '../real_light.js';
 import { Finder } from './finder.js';
 import { clamp, ease, lerp, smooth, wrap } from './util.js';
 
 const $ = id => document.getElementById(id);
-const el = Object.fromEntries(['left', 'right', 'stick', 'knob', 'sprint', 'jump', 'bark', 'ball', 'mute', 'tricks', ...TRICKS].map(k => [k, $(k)]));
+const el = Object.fromEntries(['left', 'right', 'stick', 'knob', 'sprint', 'jump', 'bark', 'ball', 'mute', 'sky', 'tricks', ...TRICKS].map(k => [k, $(k)]));
 const params = new URLSearchParams(location.search);
 
 // ---------- loading, with honest progress
@@ -42,7 +43,6 @@ async function boot() {
 
   progress('build', .1, 'Waking Ro'); await breathe();
   const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
-  renderer.shadowMap.enabled = true;       // only her own light casts one, the place is already lit
   const scene = new THREE.Scene(), cam3 = new THREE.PerspectiveCamera(54, 2, .07, 260);
   const place = await loadPlace(scene, renderer, files['house_and_yard.glb']);
   progress('build', .4, 'Waking Ro'); await breathe();
@@ -62,7 +62,8 @@ async function boot() {
   const ball = new RedBall(scene, await loadModel(files['ball.glb']), physics, terrain, start[0] + Math.sin(face) * 3.1 + .9, start[2] + Math.cos(face) * 3.1);
   const ballShadow = blob(scene, .27, .27, .6);
   const title = new Title({ ro, terrain, camera: cam3, sound, stand: { x: start[0], z: start[2], face }, onPlay });
-  const shade = shadeMap(place);
+  const sun = new RealLight({ THREE, renderer, scene, camera: cam3, place, dog: ro, cover, world: json });      // sun, sky, shadows and the short night
+  for (const o of [ball.mesh, ballShadow, bits.bits, bits.puffs]) sun.add(o);           // anything added to the scene later needs this too, or it glows at night
 
   // ---------- size and sharpness
   let finder = null; const cap = Math.min(window.devicePixelRatio || 1, 2); let ratio = +params.get('ratio') || cap;
@@ -71,10 +72,10 @@ async function boot() {
     renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
     cam3.aspect = w / h; cam3.updateProjectionMatrix(); finder?.measure();
   }
-  finder = new Finder($('finder'), () => [el.stick, el.sprint, el.jump, el.bark, el.ball, el.tricks, el.mute, $('full'), ...(document.body.classList.contains('tricks') ? TRICKS.map(k => el[k]) : [])]);
+  finder = new Finder($('finder'), () => [el.stick, el.sprint, el.jump, el.bark, el.ball, el.tricks, el.mute, el.sky, $('full'), ...(document.body.classList.contains('tricks') ? TRICKS.map(k => el[k]) : [])]);
   addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); resize();
-  // If the phone cannot keep up, thin her fur first, then the grass, then draw slightly fewer pixels.
-  let slow = 0, frames = 0, capped = 0, watching = true, fur = +(params.get('fur') ?? 10); if (fur < 10) ro.setFur(fur);
+  // If the phone cannot keep up, thin her fur first, then the grass, then use simpler shadows, then draw slightly fewer pixels.
+  let slow = 0, frames = 0, capped = 0, watching = true, fine = 1, fur = +(params.get('fur') ?? 10); if (fur < 10) ro.setFur(fur);
   function watchSpeed(dt) {
     if (!watching || params.has('ratio') || dt > .2) return;
     slow += dt; if (++frames < 90) return;
@@ -82,12 +83,12 @@ async function boot() {
     if (avg < 1 / 50) return;
     // A steady 30 that nothing changes is the phone saving battery, not struggling: put it all back.
     capped = Math.abs(avg * 30 - 1) < .025 ? capped + 1 : 0;
-    if (capped > 3) { watching = false; fur = 10; ro.setFur(10); cover.setAmount(1); ratio = cap; resize(); return; }
-    if (fur > 6) ro.setFur(fur -= 2); else if (cover.amount > .5) cover.setAmount(.5); else if (ratio > 1.5) { ratio -= .25; resize(); } else if (fur > 3) ro.setFur(--fur); else if (ratio > 1) { ratio = Math.max(1, ratio - .25); resize(); }
+    if (capped > 3) { watching = false; fur = 10; ro.setFur(10); cover.setAmount(1); sun.setQuality(fine = 1); ratio = cap; resize(); return; }
+    if (fur > 6) ro.setFur(fur -= 2); else if (cover.amount > .5) cover.setAmount(.5); else if (fine) sun.setQuality(fine = 0); else if (ratio > 1.5) { ratio -= .25; resize(); } else if (fur > 3) ro.setFur(--fur); else if (ratio > 1) { ratio = Math.max(1, ratio - .25); resize(); }
   }
 
   // ---------- one step of the game
-  let spare = 0, last = performance.now(), rustleWait = 0, dustWait = 0, light = 1, lean = 0, slope = 0, plant = 0, ask = null, askT = 0, barkAt = -9, again = 0, bored = 0, clock = 0;
+  let spare = 0, last = performance.now(), rustleWait = 0, dustWait = 0, lean = 0, slope = 0, plant = 0, ask = null, askT = 0, barkAt = -9, again = 0, bored = 0, clock = 0;
   const at = new THREE.Vector3(), v = new THREE.Vector3();
 
   function react(events) {
@@ -126,13 +127,15 @@ async function boot() {
     const lx = input.lookX, ly = input.lookY; input.lookX = input.lookY = 0;
     const playing = !title.active; clock += dt;
     if (input.take('mute')) document.body.classList.toggle('muted', sound.toggle());
+    sun.running = playing;                    // the day waits behind the title, so play always starts in the afternoon
     if (playing) {
+      if (input.take('sky')) { sun.skip(); sound.click(); }
       if (lx || ly) follow.look(lx, ly);
       if (input.take('bark')) bark();
       if (again && clock >= again) { again = 0; woof(); }
       if (input.take('ball')) { ball.press(dog, follow.yaw); bored = 0; }
       doTricks(dt);
-    } else { input.x = input.y = 0; for (const k of ['jump', 'bark', 'ball', 'tricks', ...TRICKS]) input[k] = false; }
+    } else { input.x = input.y = 0; for (const k of ['sky', 'jump', 'bark', 'ball', 'tricks', ...TRICKS]) input[k] = false; }
 
     spare += dt;
     while (spare >= STEP) {
@@ -186,9 +189,9 @@ async function boot() {
     }
     leaves.time.value += dt; const u = leaves.dog.value; u.x = at.x; u.y = at.y; u.z = at.z; u.w += (Math.max(dog.bush * .35, rustling) - u.w) * ease(8, dt);
 
-    bits.update(dt, cam3); sound.update(dog, dt);
+    bits.update(dt, cam3); sound.update(dog, dt, playing ? sun.night : 0);
     const bp = ball.mesh.position; place2(ballShadow, bp.x, bp.z, 0, terrain, bp.y - .085, terrain.groundSmooth(bp.x, bp.z));
-    light += (shade(at.x, at.z) - light) * ease(4, dt); ro.setLight(Math.min(1, light));
+    sun.update(dt, at); document.body.classList.toggle('night', sun.night >= .5);
     ro.object.visible = ro.shadow.visible = !playing || follow.room > .5;
     if (playing) hud(dt);
   }
@@ -239,7 +242,7 @@ async function boot() {
   advance(STEP); await renderer.compileAsync(scene, cam3); renderer.render(scene, cam3);
   progress('build', 1, 'Ready'); document.body.classList.replace('loading', 'ready');
   last = performance.now(); requestAnimationFrame(frame);
-  window.game = { cover, gate, finder, leaves, leafy: physics.leaves, dog, ro, title, ball, input, follow, terrain, get fur() { return fur; }, sound, renderer, advance, scene, camera: cam3, get ratio() { return ratio; }, set ratio(r) { ratio = r; resize(); } };   // for tests
+  window.game = { sun, get fine() { return fine; }, cover, gate, finder, leaves, leafy: physics.leaves, dog, ro, title, ball, input, follow, terrain, get fur() { return fur; }, sound, renderer, advance, scene, camera: cam3, get ratio() { return ratio; }, set ratio(r) { ratio = r; resize(); } };   // for tests
 }
 
 const rand2 = (a, b) => a + Math.random() * (b - a);
@@ -263,17 +266,6 @@ function place2(m, x, z, turn, t, y, ground) {
   const up = Math.max(0, y - ground), k = 1 + up * .35;
   m.position.set(x, ground + .02, z); m.quaternion.setFromUnitVectors(UP, n1.set(-dx, 1, -dz).normalize()).multiply(q1.setFromAxisAngle(UP, turn));
   m.scale.set(k, 1, k); m.material.opacity = m.userData.dark * clamp(1 - up * .55, .15, 1);
-}
-
-// The lawn photo already has sun and tree shade in it. Read it so the dog dims in the shade too.
-function shadeMap(place) {
-  const img = place.getObjectByName('ground')?.material.map?.image, w = 92, h = 172; let d = null;
-  try { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h); d = g.getImageData(0, 0, w, h).data; } catch { /* leave it sunny */ }
-  return (x, z) => {
-    const s = surfaceAt(x, z); if (s !== 'grass' || !d) return s === 'mulch' ? .82 : .95;
-    const u = clamp(Math.floor((x * .0356613 + .5) * w), 0, w - 1), v = clamp(Math.floor((z * .01907465 + .627907) * h), 0, h - 1), i = (v * w + u) * 4;
-    return lerp(.68, 1.08, smooth(45, 125, (d[i] * .3 + d[i + 1] * .6 + d[i + 2] * .1)));
-  };
 }
 
 boot().catch(e => { console.error(e); $('loadtext').textContent = 'The yard did not load. Check your connection and reload the page.'; });

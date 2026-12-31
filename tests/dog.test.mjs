@@ -104,6 +104,7 @@ test('surfaces match the photo', () => {
   is('front_lawn', 'grass'); is('back_lawn', 'grass'); is('big_oak', 'grass');
   is('driveway', 'driveway'); is('garage_door', 'driveway');
   assert.equal(surfaceAt(5.4, 1.4), 'mulch'); assert.equal(surfaceAt(5.4, 3.1), 'stone'); assert.equal(surfaceAt(-3.4, -15.9), 'stone'); assert.equal(surfaceAt(-2.6, 8.2), 'stone');      // corner bed, front walk, step below the patio
+  assert.equal(surfaceAt(4, -13), 'stone'); assert.equal(surfaceAt(0, -18.4), 'stone'); assert.equal(surfaceAt(0, -19.2), 'mulch');      // side door steps, a garden wall and the bed below it
   is('patio', 'stone'); is('sidewalk', 'stone'); is('front_door', 'stone');
 });
 

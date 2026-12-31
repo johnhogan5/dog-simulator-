@@ -23,7 +23,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 #bark { right: calc(max(var(--r), 12px) + 18px); bottom: calc(var(--b) + 126px); }
 #mute { position: absolute; top: calc(var(--t) + 10px); right: calc(max(var(--r), 12px) + 6px); width: 44px; height: 44px; color: #fff; display: none; align-items: center; justify-content: center; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
 .intro #mute, .menu #mute, .playing #mute { display: flex; }
-#full { position: absolute; top: calc(var(--t) + 10px); right: calc(max(var(--r), 12px) + 54px); width: 44px; height: 44px; color: #fff; display: none; align-items: center; justify-content: center; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
+#sky { position: absolute; top: calc(var(--t) + 10px); right: calc(max(var(--r), 12px) + 54px); width: 44px; height: 44px; color: #fff; display: none; align-items: center; justify-content: center; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
+.playing #sky { display: flex; } .sun { display: none; } .night .sun { display: inline; } .night .moon { display: none; }
+#full { position: absolute; top: calc(var(--t) + 10px); right: calc(max(var(--r), 12px) + 102px); width: 44px; height: 44px; color: #fff; display: none; align-items: center; justify-content: center; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
 .canfull:is(.intro, .menu, .playing) #full { display: flex; } .cross { display: none; } .muted .cross { display: inline; } .muted .waves { display: none; }
 
 #tricks { width: 60px; height: 60px; right: calc(max(var(--r), 12px) + 21px); bottom: calc(var(--b) + 201px); font-size: 14px; }
@@ -38,10 +40,10 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   .round, #tricks { width: 56px; height: 56px; font-size: 14px; } #sprint { width: 82px; height: 82px; font-size: 16px; }
   #sprint { right: calc(max(var(--r), 8px) + 6px); bottom: calc(var(--b) + 8px); } #jump { right: calc(max(var(--r), 8px) + 98px); bottom: calc(var(--b) + 10px); }
   #bark { right: calc(max(var(--r), 8px) + 14px); bottom: calc(var(--b) + 98px); } #ball { right: calc(max(var(--r), 8px) + 80px); bottom: calc(var(--b) + 84px); } #tricks { right: calc(max(var(--r), 8px) + 146px); bottom: calc(var(--b) + 84px); }
-  #trickmenu { grid-template-columns: repeat(4, 84px); gap: 6px; right: calc(max(var(--r), 8px) + 62px); bottom: auto; top: calc(var(--t) + 6px); transform-origin: 80% 100%; } #trickmenu button { height: 44px; font-size: 15px; }
-  .canfull #trickmenu { right: calc(max(var(--r), 8px) + 106px); }
+  #trickmenu { grid-template-columns: repeat(4, 84px); gap: 6px; right: calc(max(var(--r), 8px) + 106px); bottom: auto; top: calc(var(--t) + 6px); transform-origin: 80% 100%; } #trickmenu button { height: 44px; font-size: 15px; }
+  .canfull #trickmenu { right: calc(max(var(--r), 8px) + 154px); }
   #stick { width: 100px; height: 100px; bottom: calc(var(--b) + 14px); left: calc(max(var(--l), 10px) + 8px); } #knob { width: 44px; height: 44px; margin: -22px; }
-  #mute, #full { top: calc(var(--t) + 4px); }
+  #mute, #sky, #full { top: calc(var(--t) + 4px); }
   #paws svg { width: 28px; height: 28px; }
 }
 

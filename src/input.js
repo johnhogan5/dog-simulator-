@@ -7,7 +7,7 @@ const BUTTONS = ['sprint', 'jump', 'bark', 'ball', 'tricks', ...TRICKS];
 
 export class Input {
   constructor(el) {
-    this.x = 0; this.y = 0; this.mute = false; for (const k of BUTTONS) this[k] = false;
+    this.x = 0; this.y = 0; this.mute = this.sky = false; for (const k of BUTTONS) this[k] = false;
     this.lookX = 0; this.lookY = 0; this.looking = false; this.keys = new Set(); this.held = new Map(); this.stick = [0, 0];
     this.el = el; this.base = el.stick; this.knob = el.knob;
     const on = (t, e, f) => t.addEventListener(e, f, { passive: false });
@@ -29,6 +29,7 @@ export class Input {
       this[k] = true;
     });
     on(el.mute, 'click', () => { this.mute = true; });
+    on(el.sky, 'click', () => { this.sky = true; });
 
     on(window, 'pointermove', e => {
       const h = this.held.get(e.pointerId); if (!h) return;
@@ -54,6 +55,7 @@ export class Input {
       if (e.code === 'KeyT') this.tricks = true;
       if (/^Digit[1-4]$/.test(e.code)) this[TRICKS[e.code[5] - 1]] = true;
       if (e.code === 'KeyM') this.mute = true;
+      if (e.code === 'KeyN') this.sky = true;
     });
     on(window, 'keyup', e => this.keys.delete(e.code));
     on(window, 'blur', () => this.clear());

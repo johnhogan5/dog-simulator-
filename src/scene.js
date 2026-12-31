@@ -1,10 +1,7 @@
-// Loads the finished house and yard, adds a sky, and lets the leaves move. The model's own look is never touched.
+// Loads the finished house and yard and lets the leaves move. The model's own look is never touched, real_light.js lights it.
 import * as THREE from '../vendor/three/three.module.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
 import { LeafMap } from './leafmap.js';
-import { lerp, smooth } from './util.js';
-
-const HORIZON = '#cfe0ec', SKY = '#7fb0dc';
 
 // Fetch with a true byte count for the loading bar. size: how big it is when the host does not say.
 async function download(url, size, onBytes) {
@@ -24,7 +21,7 @@ async function download(url, size, onBytes) {
   return all.buffer;
 }
 
-const FILES = { 'house_and_yard.glb': 23166520, 'dog.glb': 3617888, 'ball.glb': 199404, 'bark1.wav': 26506, 'bark2.wav': 26152 };
+const FILES = { 'house_and_yard.glb': 24028984, 'dog.glb': 3617888, 'ball.glb': 199404, 'bark1.wav': 26506, 'bark2.wav': 26152 };
 
 // Every model and recording, by name. packed: the copy made by tools/pack.mjs, where each one is text in a .json file.
 export async function fetchAll(packed, onPart) {
@@ -55,32 +52,6 @@ function unpack(buffer) {
     out[o++] = n >> 16; out[o++] = n >> 8; out[o++] = n;
   }
   return out.buffer;
-}
-
-function sky() {
-  const w = 1024, h = 256, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const g = cv.getContext('2d'), img = g.createImageData(w, h), top = new THREE.Color(SKY), low = new THREE.Color(HORIZON);
-  const A = [top, low].map(c => c.clone().convertLinearToSRGB());
-  const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
-  const noise = (x, y, wrap) => {
-    const i = Math.floor(x), j = Math.floor(y), u = smooth(0, 1, x - i), v = smooth(0, 1, y - j), a = i % wrap, b = (i + 1) % wrap;
-    return lerp(lerp(hash(a, j), hash(b, j), u), lerp(hash(a, j + 1), hash(b, j + 1), u), v);
-  };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const up = 1 - y / h, t = Math.pow(up, .55);          // 0 horizon, 1 overhead
-    let n = 0, amp = .5, f = 12;
-    for (let o = 0; o < 5; o++, amp *= .5, f *= 2) n += noise(x / w * f, y / h * f * .55 + o * 7, f) * amp;
-    const cloud = smooth(.5, .74, n) * smooth(.03, .2, up) * .85;
-    const i = (y * w + x) * 4;
-    ['r', 'g', 'b'].forEach((c, k) => { img.data[i + k] = 255 * lerp(lerp(A[1][c], A[0][c], t), 1, cloud); });
-    img.data[i + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping;
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2 + .02),
-    new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false }));
-  dome.renderOrder = -1; dome.frustumCulled = false;
-  return dome;
 }
 
 // clear: Ro's middle as the camera sees it, and whether to clear the view to her
@@ -127,9 +98,7 @@ export async function loadPlace(scene, renderer, buffer) {
     if (mat.map) mat.map.anisotropy = mat.name === 'leaves' ? 2 : sharp;
     if (mat.name === 'leaves') swaying(mat);
   });
-  scene.add(place, sky());
-  scene.fog = new THREE.Fog(HORIZON, 45, 135);
-  scene.background = new THREE.Color(HORIZON);
+  scene.add(place);
   return place;
 }
 
