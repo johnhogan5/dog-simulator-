@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Dog Simulator</title>
-<meta name="claude:search" content="A 3D dog simulator game. Play as a yellow Lab with a red collar, running around a house and yard, sprinting, jumping, barking and chasing a tennis ball. Touch controls for a phone held sideways, or a keyboard.">
+<title>Ro Simulator</title>
+<meta name="claude:search" content="Ro Simulator, a 3D dog game. Play as Ro, a real yellow Lab with a pink collar, running around a house and yard, sprinting, jumping, barking, doing tricks and pushing a red ball with the nose. Touch controls for a phone held sideways, or a keyboard.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Dog Simulator">
+<meta name="apple-mobile-web-app-title" content="Ro Simulator">
 <meta name="theme-color" content="#cfe0ec">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐕</text></svg>">
 <link rel="stylesheet" href="style.css">
@@ -21,16 +21,25 @@
   <div id="right"></div>
   <div id="stick"><div id="knob"></div></div>
   <button id="bark" class="round" aria-label="Bark">Bark</button>
-  <button id="ball" class="round" aria-label="Ball"><span id="ballword">Throw</span></button>
+  <button id="ball" class="round"><span id="ballword">Ball</span></button>
   <button id="jump" class="round" aria-label="Jump">Jump</button>
   <button id="sprint" class="round big" aria-label="Sprint, hold">Sprint</button>
+  <button id="tricks" class="round" aria-expanded="false" aria-controls="trickmenu">Tricks</button>
+  <div id="trickmenu"><button id="sit">Sit</button><button id="lie">Lie Down</button><button id="paw">Paw</button><button id="spin">Spin</button></div>
   <div id="finder"><i></i><b></b></div>
 </div>
 
+<div id="lid" aria-hidden="true"><i></i><i></i></div>
 <div id="title">
-  <h1>Dog<br>Simulator</h1>
-  <button id="start">Start</button>
-  <p class="keys">WASD to move, Shift to sprint, Space to jump, B to bark, E for the ball</p>
+  <h1 id="logo" aria-label="Ro Simulator">
+    <span class="big2" aria-hidden="true">
+      <svg class="letter one" viewBox="-34 -34 146 176"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path class="deep" d="M8 104V8h30a28 28 0 0 1 0 56H8m30 0 32 40"/><path class="edge" d="M8 96V0h30a28 28 0 0 1 0 56H8m30 0 32 40"/><path class="face" d="M8 96V0h30a28 28 0 0 1 0 56H8m30 0 32 40"/><path class="glow" d="M-2 88V-9h38a30 30 0 0 1 22 8"/></g></svg>
+      <svg class="letter two" viewBox="-86 -82 172 176"><ellipse class="deep fill" cy="9" rx="74" ry="72"/><ellipse class="edge fill" rx="74" ry="72"/><circle class="red" r="62"/><circle class="edge fill" r="37"/><circle class="hole" r="28"/><g class="paw"><ellipse cy="8" rx="9.5" ry="8"/><ellipse cx="-13" cy="-2" rx="3.9" ry="5.2"/><ellipse cx="-5" cy="-10" rx="3.9" ry="5.4"/><ellipse cx="5" cy="-10" rx="3.9" ry="5.4"/><ellipse cx="13" cy="-2" rx="3.9" ry="5.2"/></g><path class="glow" fill="none" d="M-49-24A55 55 0 0 1-18-51"/></svg>
+    </span>
+    <span class="word" aria-hidden="true"><b style="--i:0" data-c="S">S</b><b style="--i:1" data-c="i">i</b><b style="--i:2" data-c="m">m</b><b style="--i:3" data-c="u">u</b><b style="--i:4" data-c="l">l</b><b style="--i:5" data-c="a">a</b><b style="--i:6" data-c="t">t</b><b style="--i:7" data-c="o">o</b><b style="--i:8" data-c="r">r</b></span>
+  </h1>
+  <button id="start">Press Start</button>
+  <p class="keys">WASD to move, Shift to sprint, Space to jump, B to bark, E for the ball, T for tricks</p>
 </div>
 
 <button id="mute" aria-label="Sound on or off">
@@ -42,6 +51,7 @@
 <div id="loading">
   <div id="paws" aria-hidden="true"></div>
   <p id="loadtext" role="status">Fetching the yard, 0%</p>
+  <button id="tap">Tap to start</button>
 </div>
 <div id="turn"><div class="phone"></div><p>Turn your phone sideways</p><button id="upright">Play upright instead</button></div>
 

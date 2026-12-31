@@ -1,4 +1,4 @@
-// Every sound is made here from noise and simple tones. No sound files.
+// Every sound is made here from noise and simple tones, except Ro's bark, which is really her.
 import { clamp, lerp, rand } from './util.js';
 
 const PAWS = {        // body: the thump. tick: nails or grit on top. tail: how long it rings on.
@@ -8,8 +8,15 @@ const PAWS = {        // body: the thump. tick: nails or grit on top. tail: how 
   driveway: { thump: 120, thumpGain: .30, noise: 'bandpass', freq: 1900, q: .7, gain: .50, attack: .002, tail: .06, nail: .35 },
 };
 
+// Title tune, eighth notes, eight to a bar (0 is a rest), and what goes under each bar: bass, then two chord notes.
+const TUNE = [
+  76, 0, 79, 81, 0, 79, 76, 0,   72, 0, 74, 76, 0, 0, 67, 0,   77, 0, 81, 84, 0, 81, 77, 0,   79, 0, 0, 74, 76, 74, 0, 0,
+  76, 0, 79, 81, 0, 84, 83, 0,   81, 0, 76, 79, 0, 0, 72, 0,   74, 77, 0, 81, 79, 0, 71, 74,   72, 0, 79, 0, 84, 0, 0, 0,
+];
+const CHORDS = [[48, 64, 67], [45, 60, 64], [53, 65, 69], [43, 62, 67], [48, 64, 67], [45, 60, 64], [43, 62, 65], [48, 64, 67]];
+
 export class Sound {
-  constructor() { this.ctx = null; this.muted = false; this.nextBird = 0; this.nextPant = 0; this.birds = []; }
+  constructor(barks = []) { this.ctx = null; this.barkFiles = barks; this.barks = []; this.song = null; this.muted = false; this.nextBird = 0; this.nextPant = 0; this.birds = []; }
 
   // Must run inside a tap, or iPhone keeps it silent.
   start() {
@@ -28,7 +35,8 @@ export class Sound {
     for (let ch = 0; ch < 2; ch++) { const q = ir.getChannelData(ch); for (let i = 0; i < len; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2) * (i < 900 ? i / 900 : 1); }
     this.echo = c.createConvolver(); this.echo.buffer = ir; const eg = c.createGain(); eg.gain.value = .35; this.echo.connect(eg).connect(this.out);
 
-    this.wind(); this.nextBird = c.currentTime + .4;
+    for (const f of this.barkFiles) c.decodeAudioData(f.slice(0), b => this.barks.push(b), e => console.error('bark did not load', e));
+    this.wind(); this.nextBird = c.currentTime + 6;       // birds wait for the intro
     c.resume();
     c.onstatechange = () => { if (c.state === 'interrupted' && !document.hidden) c.resume(); };
   }
@@ -69,30 +77,50 @@ export class Sound {
   skid(surface) { if (this.on) this.hiss('bandpass', surface === 'stone' || surface === 'driveway' ? 2600 : 900, .8, .16, .02, .16, { slide: 600 }); }
   rustle(v) { if (this.on) for (let i = 0; i < 3; i++) this.hiss('bandpass', rand(2200, 5600), .9, .16 * v, .015, rand(.06, .14), { delay: i * rand(.02, .05) }); }
 
-  bark(muffled) {
-    if (!this.on) return;
-    const c = this.ctx, t = c.currentTime, k = rand(.93, 1.1), o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), drive = c.createWaveShaper(), sum = c.createGain();
-    o.type = 'sawtooth'; o2.type = 'square';
-    for (const [q, m] of [[o, 1], [o2, .5]]) {
-      q.frequency.setValueAtTime(190 * k * m, t); q.frequency.exponentialRampToValueAtTime(400 * k * m, t + .035); q.frequency.exponentialRampToValueAtTime(330 * k * m, t + .09); q.frequency.exponentialRampToValueAtTime(130 * k * m, t + .22);
-      q.connect(g); q.start(t); q.stop(t + .26);
-    }
-    const s = c.createBufferSource(), sg = c.createGain(); s.buffer = this.noise; sg.gain.value = .55; s.connect(sg).connect(g); s.start(t, Math.random(), .26);
-    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(1, t + .014); g.gain.setValueAtTime(1, t + .07); g.gain.exponentialRampToValueAtTime(.001, t + .23);
-    const curve = new Float32Array(257); for (let i = 0; i < 257; i++) curve[i] = Math.tanh((i / 128 - 1) * 2.6); drive.curve = curve; g.connect(drive);
-    // the mouth: three ringing bands that open and close
-    for (const [f0, f1, q, a] of [[420, 760, 4, 1], [950, 1500, 5, .7], [2300, 2700, 5, .26]]) {
-      const f = c.createBiquadFilter(), fg = c.createGain(); f.type = 'bandpass'; f.Q.value = q; fg.gain.value = a * (muffled && f0 > 500 ? .15 : 1);
-      f.frequency.setValueAtTime(f0, t); f.frequency.linearRampToValueAtTime(f1, t + .06); f.frequency.linearRampToValueAtTime(f0 * .9, t + .22); drive.connect(f).connect(fg).connect(sum);
-    }
-    sum.gain.value = muffled ? .5 : 1.15; sum.connect(this.out); sum.connect(this.echo); o.onended = () => sum.disconnect();
-    this.tone('sine', 150 * k, 70, .45, .004, .12);
+  // Her own bark, never quite the same twice, with a little of it echoing round the yard.
+  bark() {
+    if (!this.on || !this.barks.length) return;
+    const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), e = c.createGain();
+    s.buffer = this.barks[Math.floor(Math.random() * this.barks.length)]; s.playbackRate.value = rand(.94, 1.06); g.gain.value = .85; e.gain.value = .4;
+    s.connect(g); g.connect(this.out); g.connect(e).connect(this.echo); s.start(); s.onended = () => { g.disconnect(); e.disconnect(); };
   }
 
-  bounce(v) { if (this.on) { v = 2.2 * clamp(v / 6, .05, 1); this.tone('sine', 520 * rand(.95, 1.05), 210, .4 * v, .001, .07); this.hiss('bandpass', 1500, 1, .35 * v, .001, .03); } }
-  grabBall() { if (this.on) { this.hiss('lowpass', 900, .8, .4, .002, .05); this.tone('triangle', 700, 1150, .13, .01, .09, { delay: .03 }); } }
-  dropBall() { if (this.on) this.hiss('bandpass', 700, 1, .25, .004, .06); }
-  throwBall() { if (this.on) { this.tone('sine', 900, 1500, .07, .03, .16); this.tone('sine', 1500, 1250, .07, .02, .22, { delay: .2 }); this.hiss('bandpass', 500, .8, .22, .08, .25, { slide: 1700 }); } }
+  // rubbery: a low thud with a little ring
+  bounce(v) { if (this.on) { v = 2 * clamp(v / 6, .05, 1); this.tone('sine', 250 * rand(.95, 1.05), 105, .5 * v, .001, .1); this.tone('triangle', 610, 480, .07 * v, .001, .06); this.hiss('lowpass', 900, .8, .3 * v, .001, .03); } }
+  knock(speed) { if (this.on) { const v = clamp(speed / 9, .4, 1); this.tone('sine', 330, 120, .7 * v, .002, .1); this.hiss('bandpass', 700, .8, .5 * v, .002, .05); } }
+  kick() { if (this.on) { this.tone('sine', 260, 90, .7, .002, .13); this.hiss('bandpass', 500, .8, .22, .06, .25, { slide: 1500, delay: .02 }); } }
+  click() { if (this.on) this.tone('triangle', 900, 1250, .16, .003, .06); }
+
+  // ---------- title music, all bells: a clear tone, its octave, and a glassy edge that dies away first
+  bell(note, gain, len, delay = 0, out = this.out) {
+    const f = 440 * 2 ** ((note - 69) / 12);
+    this.tone('sine', f, f, gain, .003, len, { out, delay }); this.tone('sine', f * 2, f * 2, gain * .32, .002, len * .55, { out, delay }); this.tone('sine', f * 5.2, f * 5.2, gain * .10, .001, len * .16, { out, delay });
+  }
+  chime(n) {
+    if (!this.on) return;
+    if (n < 2) { this.tone('sine', 150, 52, .55, .003, .14); this.bell(n ? 76 : 67, .34, .9); this.bell(n ? 83 : 74, .14, .7, .03); this.tone('triangle', n ? 420 : 320, n ? 760 : 560, .10, .02, .16, { delay: .05 }); return; }
+    [69, 72, 74, 79, 81, 86].forEach((k, i) => this.bell(k, .20, .5, i * .055));
+  }
+  lid() { if (this.on) { this.hiss('bandpass', 500, .7, .20, .12, .3, { slide: 2600 }); this.bell(88, .10, 1.1, .1); this.bell(91, .08, 1.1, .2); } }
+  pressStart() { if (this.on) { [72, 76, 79, 84].forEach((k, i) => this.bell(k, .26, .45, i * .06)); this.hiss('bandpass', 1800, .7, .14, .08, .22, { slide: 500 }); } }
+
+  tune() {
+    if (!this.ctx || this.song) return;
+    const g = this.ctx.createGain(); g.gain.value = .55; g.connect(this.out); this.song = { g, next: this.ctx.currentTime + .25, i: 0 };
+  }
+  endTune() { const s = this.song; if (!s) return; this.song = null; s.g.gain.setTargetAtTime(0, this.ctx.currentTime, .28); setTimeout(() => s.g.disconnect(), 2500); }
+  playTune() {
+    const s = this.song, now = this.ctx.currentTime; if (!s) return;
+    if (s.next < now) s.next = now + .05;                                    // came back from another app
+    while (s.next < now + .35) {
+      const i = s.i % TUNE.length, bar = Math.floor(i / 8) % CHORDS.length, [root, ...up] = CHORDS[bar], at = s.next - now, k = i % 8;
+      if (TUNE[i]) this.bell(TUNE[i], .24, .55, at, s.g);
+      if (k === 0 || k === 5) this.tone('triangle', 440 * 2 ** ((root - 69) / 12), 440 * 2 ** ((root - 69) / 12), .30, .005, .3, { out: s.g, delay: at });
+      if (k === 2 || k === 6) for (const n of up) this.bell(n, .055, .22, at, s.g);
+      if (k % 2) this.hiss('highpass', 7000, .7, .022, .001, .03, { to: s.g, delay: at });
+      s.i++; s.next += s.i % 2 ? .29 : .22;                                   // a bit of a skip in its step
+    }
+  }
 
   wind() {
     const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = this.air = c.createGain(), l = c.createOscillator(), lg = c.createGain();
@@ -118,11 +146,12 @@ export class Sound {
   }
 
   update(dog, dt) {
+    if (this.song && this.ctx.state === 'running') this.playTune();
     if (!this.on) return;
     const t = this.ctx.currentTime;
     this.rush.gain.setTargetAtTime(clamp((dog.speed - 3) / 4, 0, 1) * .055, t, .12);
     if (t > this.nextBird) { this.bird(); this.nextBird = t + (Math.random() < .3 ? rand(.3, .9) : rand(1.6, 5)); }
-    if (dog.puffed > .3 && dog.speed < 3.5 && !dog.holding && t > this.nextPant) {
+    if (dog.puffed > .3 && dog.speed < 3.5 && t > this.nextPant) {
       this.inhale = !this.inhale; this.hiss('bandpass', this.inhale ? 1500 : 1050, 1.1, .055 * dog.puffed, .04, .1); this.nextPant = t + .163;
     }
   }

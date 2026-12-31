@@ -1,11 +1,13 @@
-// Thumbs and keys. Left side is a stick that appears under the thumb, right side looks around, plus four buttons.
+// Thumbs and keys. Left side is a stick that appears under the thumb, right side looks around, plus the buttons.
 import { clamp } from './util.js';
 
 const LOOK = .0062;     // radians per point dragged
+export const TRICKS = ['sit', 'lie', 'paw', 'spin'];
+const BUTTONS = ['sprint', 'jump', 'bark', 'ball', 'tricks', ...TRICKS];
 
 export class Input {
   constructor(el) {
-    this.x = 0; this.y = 0; this.sprint = false; this.jump = false; this.bark = false; this.ball = false; this.mute = false;
+    this.x = 0; this.y = 0; this.mute = false; for (const k of BUTTONS) this[k] = false;
     this.lookX = 0; this.lookY = 0; this.looking = false; this.keys = new Set(); this.held = new Map(); this.stick = [0, 0];
     this.el = el; this.base = el.stick; this.knob = el.knob;
     const on = (t, e, f) => t.addEventListener(e, f, { passive: false });
@@ -22,7 +24,7 @@ export class Input {
       this.showStick(h, e);
     });
     on(el.right, 'pointerdown', e => { e.preventDefault(); this.grab(el.right, e, 'look'); });
-    for (const k of ['sprint', 'jump', 'bark', 'ball']) on(el[k], 'pointerdown', e => {
+    for (const k of BUTTONS) on(el[k], 'pointerdown', e => {
       e.preventDefault(); e.stopPropagation(); this.grab(el[k], e, k); el[k].classList.add('on');
       this[k] = true;
     });
@@ -32,7 +34,7 @@ export class Input {
       const h = this.held.get(e.pointerId); if (!h) return;
       e.preventDefault();
       if (h.kind === 'stick') this.showStick(h, e);
-      else if (h.kind !== 'jump' && h.kind !== 'bark' && h.kind !== 'ball') {     // sprint thumb can steer the view too
+      else if (h.kind === 'look' || h.kind === 'sprint') {     // sprint thumb can steer the view too
         this.lookX += (e.clientX - h.x) * LOOK; this.lookY += (e.clientY - h.y) * LOOK;
         h.moved = (h.moved || 0) + Math.abs(e.clientX - h.x) + Math.abs(e.clientY - h.y);
       }
@@ -49,6 +51,8 @@ export class Input {
       if (e.code === 'Space') this.jump = true;
       if (e.code === 'KeyB') this.bark = true;
       if (e.code === 'KeyE') this.ball = true;
+      if (e.code === 'KeyT') this.tricks = true;
+      if (/^Digit[1-4]$/.test(e.code)) this[TRICKS[e.code[5] - 1]] = true;
       if (e.code === 'KeyM') this.mute = true;
     });
     on(window, 'keyup', e => this.keys.delete(e.code));
@@ -80,7 +84,7 @@ export class Input {
     if (h.kind === 'stick') {
       this.stick[0] = this.stick[1] = 0; this.base.classList.remove('on'); this.knob.style.transform = '';
       this.base.style.left = this.base.style.top = this.base.style.bottom = '';
-    } else if (this.el[h.kind] && h.kind !== 'left' && h.kind !== 'right' && h.kind !== 'look') this.el[h.kind].classList.remove('on');
+    } else if (BUTTONS.includes(h.kind)) this.el[h.kind].classList.remove('on');
     this.looking = [...this.held.values()].some(q => (q.kind === 'look' || q.kind === 'sprint') && q.moved > 8);
   }
   clear() { for (const id of [...this.held.keys()]) this.release(id); this.keys.clear(); }

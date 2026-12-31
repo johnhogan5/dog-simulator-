@@ -4,14 +4,13 @@ import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
 import { lerp, smooth } from './util.js';
 
 const HORIZON = '#cfe0ec', SKY = '#7fb0dc';
-const MODEL_BYTES = 19115168;
 
-// Fetch with a true byte count for the loading bar.
-export async function download(url, onBytes) {
+// Fetch with a true byte count for the loading bar. size: how big it is when the host does not say.
+async function download(url, size, onBytes) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
   if (!res.body?.getReader) { const b = await res.arrayBuffer(); onBytes(b.byteLength, b.byteLength); return b; }
-  const length = +res.headers.get('content-length'), total = length && !res.headers.get('content-encoding') ? length : url.endsWith('.json') ? MODEL_BYTES * 4 / 3 : MODEL_BYTES;
+  const length = +res.headers.get('content-length'), total = length && !res.headers.get('content-encoding') ? length : size;
   const parts = [], reader = res.body.getReader();
   let got = 0;
   for (;;) {
@@ -24,8 +23,29 @@ export async function download(url, onBytes) {
   return all.buffer;
 }
 
-// The packed copy of the model is one long base64 string in quotes. Decoded straight from bytes to spare memory.
-export function unpack(buffer) {
+const FILES = { 'house_and_yard.glb': 19115168, 'dog.glb': 3617888, 'ball.glb': 199404, 'bark1.wav': 26506, 'bark2.wav': 26152 };
+
+// Every model and recording, by name. packed: the copy made by tools/pack.mjs, where each one is text in a .json file.
+export async function fetchAll(packed, onPart) {
+  const names = Object.keys(FILES), got = {}, all = {}, out = {}, grow = packed ? 4 / 3 : 1;
+  const show = () => { const sum = o => names.reduce((s, n) => s + (o[n] ?? FILES[n] * grow), 0); onPart(names.reduce((s, n) => s + (got[n] || 0), 0) / sum(all)); };
+  await Promise.all(names.map(async n => {
+    const b = await download(packed ? n.replace(/\.\w+$/, '.json') : n, FILES[n] * grow, (g, t) => { got[n] = g; all[n] = t; show(); });
+    out[n] = packed ? unpack(b) : b;
+  }));
+  return out;
+}
+
+// Plain image loading works under strict hosting rules, where fetching a blob: address may be refused.
+class Loader extends GLTFLoader {
+  constructor() { super(); this.register(parser => { parser.textureLoader = new THREE.TextureLoader(parser.options.manager); return { name: 'plain_images' }; }); }
+}
+// For code that wants to load a file by address when we already have its bytes.
+export const loaderOf = buffer => class extends Loader { loadAsync() { return this.parseAsync(buffer, ''); } };
+export const loadModel = async buffer => (await new Loader().parseAsync(buffer, '')).scene;
+
+// The packed copy of a file is one long base64 string in quotes. Decoded straight from bytes to spare memory.
+function unpack(buffer) {
   const text = new Uint8Array(buffer), key = new Uint8Array(128), end = text.lastIndexOf(34);
   [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].forEach((c, i) => { key[c.charCodeAt(0)] = i; });
   const pad = text[end - 1] === 61 ? text[end - 2] === 61 ? 2 : 1 : 0, out = new Uint8Array((end - 1) / 4 * 3 - pad);
@@ -79,10 +99,7 @@ function swaying(material) {
 }
 
 export async function loadPlace(scene, renderer, buffer) {
-  // Plain image loading works under strict hosting rules, where fetching a blob: address may be refused.
-  const loader = new GLTFLoader().register(parser => { parser.textureLoader = new THREE.TextureLoader(parser.options.manager); return { name: 'plain_images' }; });
-  const gltf = await loader.parseAsync(buffer, '');
-  const place = gltf.scene, sharp = Math.min(8, renderer.capabilities.getMaxAnisotropy()), seen = new Set();
+  const place = await loadModel(buffer), sharp = Math.min(8, renderer.capabilities.getMaxAnisotropy()), seen = new Set();
   place.traverse(o => {
     if (!o.isMesh) return;
     o.matrixAutoUpdate = false; o.updateMatrix();

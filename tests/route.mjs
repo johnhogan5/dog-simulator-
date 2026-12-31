@@ -1,10 +1,10 @@
 // Front lawn to back lawn and back again, steering with a thumb on the stick. sprint: hold the Sprint button too.
-import { page, shot, state, touch, lift, center, steer, check, errors, url, browser, server, findPath } from './play.mjs';
+import { begin, page, shot, state, touch, lift, center, steer, check, errors, url, browser, server, findPath } from './play.mjs';
 import { makeTerrain } from '../src/terrain.js';
 import fs from 'node:fs';
 const terrain = makeTerrain(JSON.parse(fs.readFileSync(new URL('../world.json', import.meta.url)))), S = terrain.spots;
 const sprint = process.argv[4] === 'sprint', tag = sprint ? 'sprint' : 'trot';
-await page.goto(url + '?ratio=.4&every=4'); await page.waitForFunction('window.game', null, { timeout: 40000 }); await page.tap('#start'); await page.waitForTimeout(1500);
+await begin();
 const clear = () => page.evaluate(() => { const g = window.game, c = g.camera.position, h = g.terrain.ground(c.x, c.z); return { ok: c.y > h + .05, room: g.follow.room }; });
 let worst = 9, under = 0, frames0 = await page.evaluate(() => game.renderer.info.render.frame), t0 = Date.now();
 const pics = { trot: { back_stairs: [-5.9, -13.6], back_lawn: [-5, -23.5], stairs_up: [-5.7, -20.6], front_again: [-3, 4.5] }, sprint: { sprint_front: [-3.5, 5.6], patio: [-6.5, -8.3], sprint_back: [-4.6, -22.5] } }[tag];

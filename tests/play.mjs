@@ -5,7 +5,8 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 import { findPath } from './path.mjs';
 const require = createRequire(import.meta.url);
 let pw; try { pw = require('playwright'); } catch { pw = createRequire('/opt/node-tools/node_modules/')('playwright'); }
-const root = new URL('..', import.meta.url).pathname, out = process.argv[2] || '/tmp/dog', scale = +(process.argv[3] || 2);
+const root = process.env.GAME ? path.resolve(process.env.GAME) : new URL('..', import.meta.url).pathname,   // GAME: test a packed copy instead
+  out = process.argv[2] || '/tmp/dog', scale = +(process.argv[3] || 2);
 fs.mkdirSync(out, { recursive: true });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 const server = http.createServer((q, r) => {
@@ -20,7 +21,7 @@ page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.typ
 page.on('request', r => { if (!r.url().startsWith(url) && !/^(data|blob):/.test(r.url())) errors.push('outside request ' + r.url()); });
 export const cdp = await ctx.newCDPSession(page);
 const shot = n => page.screenshot({ path: `${out}/${n}.png` });
-const state = () => page.evaluate(() => { const g = window.game, p = g.dog.pos; return { x: p.x, y: p.y, z: p.z, speed: g.dog.speed, yaw: g.follow.yaw, grounded: g.dog.grounded, held: g.ball.held, bx: g.ball.pos.x, by: g.ball.pos.y, bz: g.ball.pos.z, surface: g.dog.surface, word: document.getElementById('ballword').textContent, t: performance.now() }; });
+const state = () => page.evaluate(() => { const g = window.game, p = g.dog.pos; return { x: p.x, y: p.y, z: p.z, speed: g.dog.speed, yaw: g.follow.yaw, grounded: g.dog.grounded, near: g.ball.noseGap(g.dog), pose: g.ro.pose, bx: g.ball.pos.x, by: g.ball.pos.y, bz: g.ball.pos.z, surface: g.dog.surface, word: document.getElementById('ballword').textContent, t: performance.now() }; });
 
 // fingers
 const fingers = new Map();
@@ -29,6 +30,13 @@ async function lift(id) { if (!fingers.delete(id)) return; await cdp.send('Input
 const center = async s => { const b = await page.locator(s).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 const STICK = [87, 305], THROW = 42;
 const steer = (ang, yaw, k = 1) => { const a = yaw - ang; return touch(1, STICK[0] + Math.sin(a) * THROW * k, STICK[1] - Math.cos(a) * THROW * k); };
+// Through the title screen the way a player goes. skip: tap past the intro.
+async function begin(query = '?ratio=.4&every=8&fur=0', skip = true) {
+  await page.goto(url + query); await page.waitForFunction('window.game', null, { timeout: 40000 }); await page.tap('#tap');
+  await page.waitForTimeout(450); if (skip) await page.tap('#title');
+  await page.waitForFunction(() => game.title.phase === 'menu', null, { timeout: 30000 }); await page.waitForTimeout(700);
+  await page.tap('#start'); await page.waitForFunction(() => game.title.phase === 'play', null, { timeout: 15000 }); await page.waitForTimeout(900);
+}
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) process.exitCode = 1; };
 
-export { page, shot, state, touch, lift, center, steer, check, errors, url, out, browser, server, findPath, STICK };
+export { begin, page, shot, state, touch, lift, center, steer, check, errors, url, out, browser, server, findPath, STICK };

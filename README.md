@@ -1,6 +1,6 @@
-# Dog Simulator
+# Ro Simulator
 
-Be a yellow Lab. Run around the house and yard, jump, bark and chase a tennis ball.
+Be Ro, a yellow Lab. Run around the house and yard, jump, bark, do tricks and chase your red ball.
 
 Made for an iPhone held sideways in Safari. Also works on a computer.
 
@@ -11,18 +11,19 @@ Made for an iPhone held sideways in Safari. Also works on a computer.
 | Sprint | hold Sprint (slide that thumb to look) | Shift |
 | Jump | Jump | Space |
 | Bark | Bark | B |
-| Ball | Throw, Grab or Drop | E |
+| Ball | Ball kicks it out for her, Push noses it | E |
+| Tricks | Tricks, then Sit, Lie Down, Paw or Spin | 1 to 4, or T for the menu |
 | Sound | speaker button | M |
 
-Run over the ball to pick it up. Letting go while running tosses it ahead. Leave the dog alone for five seconds and it sits.
+The ball is too big to carry. Trot up to it and she pushes it with her nose, or hit it at a sprint to send it flying. Moving ends a trick. Leave her alone for a few seconds and she sits.
 
 ## Run it
 Plain static files, nothing to build. From this folder: `npm start`, then open `http://localhost:8080`. Any static web host works too. Opening `index.html` straight from disk does not.
 
-For a host that refuses `.glb` files, `node tools/pack.mjs <folder>` makes a copy that works there.
+For a host that refuses `.glb` or `.wav` files, `node tools/pack.mjs <folder>` makes a copy that works there.
 
 ## Where things are
-- `src/dog.js` movement, `src/doganim.js` animation, `src/dogmodel.js` the dog's shape
+- `src/dog.js` movement, `real_dog.js` and `dog.glb` Ro herself, `src/title.js` intro and menu
 - `src/physics.js` Rapier world, `src/terrain.js` turns `world.json` into walls and ledges
 - `src/surfaces.js` which ground is grass, stone, driveway or mulch
 - `src/camera.js`, `src/input.js`, `src/ball.js`, `src/particles.js`, `src/audio.js`, `src/scene.js`, `src/main.js`
@@ -31,7 +32,7 @@ For a host that refuses `.glb` files, `node tools/pack.mjs <folder>` makes a cop
 ## Tests
 - `npm test` movement over the whole map
 - `node tests/route.mjs <folder> 1 trot` (or `sprint`) front lawn to back lawn and back with real touches at 844 x 390
-- `node tests/controls.mjs <folder> 1` every button, two thumbs at once, the ball
-- `node tests/camera.mjs <folder> 1` camera and throws, `node tests/sound.mjs <folder> 1` sounds
+- `node tests/controls.mjs <folder> 1` every button, two thumbs at once, tricks, the ball
+- `node tests/title.mjs <folder> 1` intro and menu, `node tests/camera.mjs <folder> 1` camera and kicks, `node tests/sound.mjs <folder> 1` sounds
 
 The browser tests need Playwright.

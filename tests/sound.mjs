@@ -2,11 +2,11 @@
 import { page, check, errors, url, browser, server } from './play.mjs';
 await page.goto(url + 'style.css');
 const r = await page.evaluate(async () => {
-  const { Sound } = await import('/src/audio.js'), out = {};
-  const plays = { grass: s => s.paw('grass', 6, true), stone: s => s.paw('stone', 6, true), driveway: s => s.paw('driveway', 6, true), mulch: s => s.paw('mulch', 6, true), bark: s => s.bark(false), land: s => s.land('grass', 5), bird: s => s.bird(), throwBall: s => s.throwBall(), bounce: s => s.bounce(5), rustle: s => s.rustle(1), nothing: () => {} };
+  const { Sound } = await import('/src/audio.js'), out = {}, wavs = await Promise.all(['/bark1.wav', '/bark2.wav'].map(f => fetch(f).then(r => r.arrayBuffer())));
+  const plays = { grass: s => s.paw('grass', 6, true), stone: s => s.paw('stone', 6, true), driveway: s => s.paw('driveway', 6, true), mulch: s => s.paw('mulch', 6, true), bark: s => s.bark(), land: s => s.land('grass', 5), bird: s => s.bird(), knock: s => s.knock(6), kick: s => s.kick(), letterR: s => s.chime(0), letterO: s => s.chime(1), word: s => s.chime(2), lid: s => s.lid(), pressStart: s => s.pressStart(), tune: s => { s.tune(); s.playTune(); }, bounce: s => s.bounce(5), rustle: s => s.rustle(1), nothing: () => {} };
   for (const [n, play] of Object.entries(plays)) {
     const off = new OfflineAudioContext(2, 44100 * 1.5, 44100); off.resume = () => Promise.resolve(); window.AudioContext = function () { return off; };
-    const s = new Sound(); Object.defineProperty(s, 'on', { get: () => true }); s.start(); if (n !== 'nothing') s.air.gain.value = 0; play(s);
+    const s = new Sound(wavs); Object.defineProperty(s, 'on', { get: () => true }); s.start(); while (s.barks.length < 2) await new Promise(r => setTimeout(r, 10)); if (n !== 'nothing') s.air.gain.value = 0; play(s);
     const b = await off.startRendering(), d = b.getChannelData(0), e = b.getChannelData(1); let peak = 0, zc = 0, en = 0, hi = 0;
     for (let i = 1; i < d.length; i++) { const v = d[i] + e[i]; peak = Math.max(peak, Math.abs(d[i]), Math.abs(e[i])); en += v * v; const q = v - d[i - 1] - e[i - 1]; hi += q * q; }
     let last = 0; for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > peak * .1) last = i;

@@ -7,7 +7,7 @@ const groups = (is, hits) => ((is << 16) | hits) >>> 0;
 const NONE = { x: 0, y: 0, z: 0, w: 1 };
 
 export const DOG_RADIUS = 0.25;
-export const BALL_RADIUS = 0.05;
+export const BALL_RADIUS = 0.085;
 export const STEP = 1 / 60;
 
 export const initPhysics = () => RAPIER.init();
@@ -90,11 +90,14 @@ export class Physics {
 
   makeBall(x, y, z) {
     const b = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z)
-      .setCcdEnabled(true).setLinearDamping(0.15).setAngularDamping(1.2));
-    this.world.createCollider(RAPIER.ColliderDesc.ball(BALL_RADIUS).setDensity(110).setFriction(0.8)
-      .setRestitution(0.72).setCollisionGroups(groups(G.BALL, G.SCENE | G.EDGE | G.DOG)), b);
+      .setCcdEnabled(true).setLinearDamping(0.15).setAngularDamping(0.9));
+    this.ballCollider = this.world.createCollider(RAPIER.ColliderDesc.ball(BALL_RADIUS).setDensity(65).setFriction(0.9)
+      .setRestitution(0.74).setCollisionGroups(groups(G.BALL, G.SCENE | G.EDGE | G.DOG)), b);
     return b;
   }
+
+  // Off while the ball hops out of a hedge.
+  ballTouches(yes) { this.ballCollider.setCollisionGroups(groups(G.BALL, yes ? G.SCENE | G.EDGE | G.DOG : 0)); }
 
   step() { this.world.step(); }
 }
