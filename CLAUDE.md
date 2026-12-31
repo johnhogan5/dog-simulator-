@@ -10,6 +10,7 @@ A silly, simple browser game. You are a yellow Lab (a real one, see `dog.glb`) r
 - `world.js`: small tested reader for `world.json` with `ground(x, z)`, `block(x, z)` and `canStand(x, z, y)`.
 - `gate.js`: opens and shuts the side gate by itself. How to use it is at the top of the file.
 - `dog.glb`: the dog, finished. True size, facing -z, origin on the ground between her paws. About 53,000 triangles, 33 bones, 3.6 MB. Do not rebuild her, recolor her or swap in a simpler dog.
+- `real_ground.js`: real grass blades and mulch chips around the camera. How to use it is at the top of the file.
 - `real_dog.js`: loads her, grows her fur, blends her moves and tricks, adds her lights and shadow. How to use it is at the top of the file. Tested on three.js r147 and r188. Not the same thing as `src/dog.js`, which is the game's own movement code.
 - `bark1.wav`, `bark2.wav`: her real bark, cut from a home video. 0.3 s each.
 - `ball.glb`: her own ball, a mini red basketball with white seams, 17 cm across, origin at its center.
@@ -20,11 +21,11 @@ Axes: x is right as seen from the street, y is up, the street is positive z and 
 Model parts by name: `house`, `garage`, `patio_and_steps`, `outdoor_fireplace`, `garden_walls_and_fences`, `patio_and_yard_items`, `oak_trunk_pole_and_wires`, `plants`, `trees_beyond_the_yard`, `ground`, `land_beyond_the_yard_1` to `_4`.
 
 The yard is made to be seen from dog height. The names above mean the same things as before and are still the shapes to collide with. New parts sit just in front of them and are only for looks, so never collide with them:
-- `ground_grass`, `ground_mulch`, `ground_driveway`, `ground_sidewalk`, `ground_walk`: what you see underfoot. `ground` is now 1.5 cm below them and is kept for collisions and for reading the lawn's light and shade.
-- Every part starting with `close_`: sharp walls, stone, bark, windows, shutters and garage doors.
+- `ground_grass`, `ground_mulch`, `ground_side`, `ground_driveway`, `ground_sidewalk`, `ground_walk`: what you see underfoot. `ground` is now 1.5 cm below them and is kept for collisions and for reading the lawn's light and shade.
+- Every part starting with `close_`: walls, stones, slabs, shingles, bark, windows, shutters and garage doors, each with real thickness.
 - Every part starting with `beyond_`: grass, street and sidewalk that carry on past the lot, so there is no hard edge.
 - `gate`: the door of the side gate, a part of its own with its origin on the hinge. Shut at `rotation.y = 0`.
-- `house_and_yard.glb` and `world.json` belong together. Always update both at once. The model is 21,712,688 bytes.
+- `house_and_yard.glb` and `world.json` belong together. Always update both at once. The model is 23,867,068 bytes.
 
 ## Build first
 1. Three.js, plain static files, no server, no accounts. Keep every library in the repo.
@@ -34,7 +35,7 @@ The yard is made to be seen from dog height. The names above mean the same thing
 5. Movement: about 2 m/s trotting, 7 m/s sprinting. Follow `ground()` for height. Slide along solid things instead of sticking. Step up 0.33 m by walking, jump higher than that, drop off walls freely. Low bushes slow the dog and rustle.
 6. Keep the dog on the map. The street is the edge.
 7. Start at the `front_lawn` spot facing the front door, with a Start button that also turns sound on. Make the sounds in code, except the bark, which is a recording of her.
-8. Loading screen with real progress. The model is about 22 MB.
+8. Loading screen with real progress. The model is about 24 MB.
 
 ## The side gate
 - It joins the driveway to the patio by the stepping stones around the chimney. It opens by itself when she gets close, always away from her, and shuts behind her.
@@ -42,6 +43,15 @@ The yard is made to be seen from dog height. The names above mean the same thing
 - The way through is always open in `world.json`, so nothing else has to change for her to walk through. Do not add a solid for the door.
 - `src/scene.js` freezes every part of the house (`matrixAutoUpdate = false`). `gate.js` turns it back on for the door, so make the Gate after the house is loaded.
 - `world.json` has `gate` with the hinge, the width and where each stepping stone is, in meters. The strip between the gate and the patio is grass and stone for the paw sounds.
+
+## Real heights and real ground (new)
+- Nothing sits flush anymore. The front walk is flat stones about 4 cm above the grass. The bed at the corner by the driveway is held up by a low stacked wall. From the side gate the stepping stones lead to a stone step, then a second step up to the patio. By the glass doors there is a small step and then the porch platform.
+- `world.json` has the same heights, so she already steps up and down them. Nothing to change in `src/terrain.js` or `src/physics.js`.
+- `world.json` also has `outlines` (`front_walk`, `step_below_the_patio`, `corner_bed`), lists of `[x, z]` in meters. Use them in `src/surfaces.js`: the first two sound like stone, the corner bed like mulch. The corner bed must come before the front walk there.
+- Grass and mulch: `const cover = new RealGround(THREE, scene, place)` once, after the place is loaded, then `cover.update(dt, camera, dog.pos)` every frame after the camera has moved. Use her drawn position, the same one the leaves get.
+- It draws about 60,000 to 150,000 small triangles near the camera. On a slow phone call `cover.setAmount(0.5)` right after the fur has been lowered to 6, before touching sharpness.
+- `tools/pack.mjs` has to copy `real_ground.js` too, next to `gate.js`.
+- Put the new size of `house_and_yard.glb` in `FILES` in `src/scene.js` for the loading bar.
 
 ## Then add, one at a time
 - Her red ball (`ball.glb`): it is too big to carry, so she chases it, pounces and pushes it with her nose. Call `dog.nudge()` when her nose is about 0.35 m away and knock the ball forward 0.2 s later. A Ball button kicks it back out for her.
