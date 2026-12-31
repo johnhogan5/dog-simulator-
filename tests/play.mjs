@@ -53,7 +53,8 @@ async function begin(query = '?ratio=.4&every=8&fur=0', skip = true) {
 const lockstep = () => page.evaluate(() => new Promise(done => {
   const real = requestAnimationFrame; let now = performance.now(), next = null;
   window.requestAnimationFrame = f => { next = f; done(); return 1; }; performance.now = () => now;
-  window.step = ms => { for (let left = ms; left > .1; left -= 1000 / 60) { now += 1000 / 60; const f = next; next = null; f(now); } }; real(() => {});
+  window.tick = ms => { now += ms; const f = next; next = null; f(now); };       // one picture, that long after the last
+  window.step = ms => { for (let left = ms; left > .1; left -= 1000 / 60) tick(1000 / 60); }; real(() => {});
 }));
 const step = ms => page.evaluate(m => window.step(m), ms);
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) process.exitCode = 1; };

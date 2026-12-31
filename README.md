@@ -27,6 +27,7 @@ For a host that refuses `.glb` or `.wav` files, `node tools/pack.mjs <folder>` m
 ## Where things are
 - `src/dog.js` movement, `real_dog.js` and `dog.glb` Ro herself, `src/title.js` intro and menu
 - `src/physics.js` Rapier world, `src/terrain.js` turns `world.json` into walls and ledges
+- `real_ground.js` grass blades and mulch chips near the camera, `gate.js` the side gate
 - `src/surfaces.js` which ground is grass, stone, driveway or mulch
 - `src/camera.js`, `src/input.js`, `src/ball.js`, `src/particles.js`, `src/audio.js`, `src/scene.js`, `src/main.js`
 - `vendor/` Three.js 0.188.0 (MIT) and Rapier 0.21.0 (Apache 2.0)
@@ -36,6 +37,7 @@ For a host that refuses `.glb` or `.wav` files, `node tools/pack.mjs <folder>` m
 - `node tests/route.mjs <folder> 1 trot` (or `sprint`) front lawn to back lawn and back with real touches at 844 x 390
 - `node tests/strip.mjs <folder> 1` nothing cut off or overlapping at the sizes an iPhone gives, the ball marker included
 - `node tests/route.mjs <folder> 1 sprint 100 gate` driveway, side gate, patio and back (or `trot`)
+- `node tests/slow.mjs <folder> 2` what a slow phone gives up, and in which order: fur, grass, sharpness
 - `node tests/leaves.mjs <folder> 1` the camera keeps out of leaves and off the ground
 - `node tests/controls.mjs <folder> 1` every button, two thumbs at once, tricks, the ball
 - `node tests/title.mjs <folder> 1` intro and menu, `node tests/camera.mjs <folder> 1` camera and kicks, `node tests/sound.mjs <folder> 1` sounds

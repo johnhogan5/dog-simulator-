@@ -5,14 +5,14 @@ import fs from 'node:fs';
 import { initPhysics, Physics, STEP } from '../src/physics.js';
 import { makeTerrain, CURB_Z } from '../src/terrain.js';
 import { Dog } from '../src/dog.js';
-import { surfaceAt, layStones } from '../src/surfaces.js';
+import { surfaceAt, layGround } from '../src/surfaces.js';
 import { Gate } from '../gate.js';
 import { findPath } from './path.mjs';
 
 const json = JSON.parse(fs.readFileSync(new URL('../world.json', import.meta.url)));
 const terrain = makeTerrain(json);
 await initPhysics();
-const physics = new Physics(terrain); layStones(json.gate.stepping_stones);
+const physics = new Physics(terrain); layGround(json);
 const S = terrain.spots;
 const still = { x: 0, y: 0, sprint: false, jump: false, camYaw: 0 };
 const at = (x, z, h = 0) => new Dog(terrain, physics, x, z, h);
@@ -103,6 +103,7 @@ test('surfaces match the photo', () => {
   const is = (k, s) => assert.equal(surfaceAt(S[k][0], S[k][2]), s, k);
   is('front_lawn', 'grass'); is('back_lawn', 'grass'); is('big_oak', 'grass');
   is('driveway', 'driveway'); is('garage_door', 'driveway');
+  assert.equal(surfaceAt(5.4, 1.4), 'mulch'); assert.equal(surfaceAt(5.4, 3.1), 'stone'); assert.equal(surfaceAt(-3.4, -15.9), 'stone'); assert.equal(surfaceAt(-2.6, 8.2), 'stone');      // corner bed, front walk, step below the patio
   is('patio', 'stone'); is('sidewalk', 'stone'); is('front_door', 'stone');
 });
 

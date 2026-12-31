@@ -24,7 +24,7 @@ async function download(url, size, onBytes) {
   return all.buffer;
 }
 
-const FILES = { 'house_and_yard.glb': 21712688, 'dog.glb': 3617888, 'ball.glb': 199404, 'bark1.wav': 26506, 'bark2.wav': 26152 };
+const FILES = { 'house_and_yard.glb': 23166520, 'dog.glb': 3617888, 'ball.glb': 199404, 'bark1.wav': 26506, 'bark2.wav': 26152 };
 
 // Every model and recording, by name. packed: the copy made by tools/pack.mjs, where each one is text in a .json file.
 export async function fetchAll(packed, onPart) {

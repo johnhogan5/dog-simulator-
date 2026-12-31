@@ -10,8 +10,9 @@ import { Particles } from './particles.js';
 import { RedBall } from './ball.js';
 import { Sound } from './audio.js';
 import { fetchAll, loadModel, loaderOf, loadPlace, addSolids, fadeAlone, leaves } from './scene.js';
-import { surfaceAt, layStones } from './surfaces.js';
+import { surfaceAt, layGround } from './surfaces.js';
 import { Gate } from '../gate.js';
+import { RealGround } from '../real_ground.js';
 import { Finder } from './finder.js';
 import { clamp, ease, lerp, smooth, wrap } from './util.js';
 
@@ -45,9 +46,10 @@ async function boot() {
   const scene = new THREE.Scene(), cam3 = new THREE.PerspectiveCamera(54, 2, .07, 260);
   const place = await loadPlace(scene, renderer, files['house_and_yard.glb']);
   progress('build', .4, 'Waking Ro'); await breathe();
-  const terrain = makeTerrain(json), physics = new Physics(terrain), gate = new Gate(place); layStones(json.gate.stepping_stones); fadeAlone(gate.part);
+  const terrain = makeTerrain(json), physics = new Physics(terrain), gate = new Gate(place); layGround(json); fadeAlone(gate.part);
   addSolids(place, physics, terrain); physics.step();
   progress('build', .7, 'Waking Ro'); await breathe();
+  const cover = new RealGround(THREE, scene, place);
 
   const start = terrain.spots.front_lawn, door = terrain.spots.front_door;
   const face = Math.atan2(door[0] - start[0], door[2] - start[2]);
@@ -71,7 +73,7 @@ async function boot() {
   }
   finder = new Finder($('finder'), () => [el.stick, el.sprint, el.jump, el.bark, el.ball, el.tricks, el.mute, $('full'), ...(document.body.classList.contains('tricks') ? TRICKS.map(k => el[k]) : [])]);
   addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); resize();
-  // If the phone cannot keep up, thin her fur first, then draw slightly fewer pixels.
+  // If the phone cannot keep up, thin her fur first, then the grass, then draw slightly fewer pixels.
   let slow = 0, frames = 0, capped = 0, watching = true, fur = +(params.get('fur') ?? 10); if (fur < 10) ro.setFur(fur);
   function watchSpeed(dt) {
     if (!watching || params.has('ratio') || dt > .2) return;
@@ -80,8 +82,8 @@ async function boot() {
     if (avg < 1 / 50) return;
     // A steady 30 that nothing changes is the phone saving battery, not struggling: put it all back.
     capped = Math.abs(avg * 30 - 1) < .025 ? capped + 1 : 0;
-    if (capped > 3) { watching = false; fur = 10; ro.setFur(10); ratio = cap; resize(); return; }
-    if (fur > 6) ro.setFur(fur -= 2); else if (ratio > 1.5) { ratio -= .25; resize(); } else if (fur > 3) ro.setFur(--fur); else if (ratio > 1) { ratio = Math.max(1, ratio - .25); resize(); }
+    if (capped > 3) { watching = false; fur = 10; ro.setFur(10); cover.setAmount(1); ratio = cap; resize(); return; }
+    if (fur > 6) ro.setFur(fur -= 2); else if (cover.amount > .5) cover.setAmount(.5); else if (ratio > 1.5) { ratio -= .25; resize(); } else if (fur > 3) ro.setFur(--fur); else if (ratio > 1) { ratio = Math.max(1, ratio - .25); resize(); }
   }
 
   // ---------- one step of the game
@@ -157,6 +159,7 @@ async function boot() {
     ball.draw(a);
     if (playing) follow.update(dog, at.x, at.y, at.z, heading, input.looking, dt); else title.look();
     cam3.updateMatrixWorld(); v.set(at.x, at.y + .42, at.z).applyMatrix4(cam3.matrixWorldInverse); leaves.clear.value.set(v.x, v.y, v.z, playing ? 1 : 0);
+    cover.update(dt, cam3, at);
 
     const said = gate.update(dt, dog.pos);
     if (said && playing) { const near = 1 / Math.max(1, Math.hypot(at.x - gate.middle.x, at.z - gate.middle.z) * .4); if (said === 'open') sound.squeak(near); else sound.clank(near); }
@@ -236,7 +239,7 @@ async function boot() {
   advance(STEP); await renderer.compileAsync(scene, cam3); renderer.render(scene, cam3);
   progress('build', 1, 'Ready'); document.body.classList.replace('loading', 'ready');
   last = performance.now(); requestAnimationFrame(frame);
-  window.game = { gate, finder, leaves, leafy: physics.leaves, dog, ro, title, ball, input, follow, terrain, get fur() { return fur; }, sound, renderer, advance, scene, camera: cam3, get ratio() { return ratio; }, set ratio(r) { ratio = r; resize(); } };   // for tests
+  window.game = { cover, gate, finder, leaves, leafy: physics.leaves, dog, ro, title, ball, input, follow, terrain, get fur() { return fur; }, sound, renderer, advance, scene, camera: cam3, get ratio() { return ratio; }, set ratio(r) { ratio = r; resize(); } };   // for tests
 }
 
 const rand2 = (a, b) => a + Math.random() * (b - a);
