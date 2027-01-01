@@ -9,7 +9,8 @@ A silly, simple browser game. You are a yellow Lab (a real one, see `dog.glb`) r
 - `world.json`: where the ground is, what is solid, what is a low bush, the lot corners and named spots.
 - `world.js`: small tested reader for `world.json` with `ground(x, z)`, `block(x, z)` and `canStand(x, z, y)`.
 - `gate.js`: opens and shuts the side gate by itself. How to use it is at the top of the file.
-- `dog.glb`: the dog, finished. True size, facing -z, origin on the ground between her paws. About 53,000 triangles, 33 bones, 3.6 MB. Do not rebuild her, recolor her or swap in a simpler dog.
+- `sharp.js`: keeps the picture as sharp as the phone can carry. How to use it is at the top of the file.
+- `dog.glb`: the dog, finished. True size, facing -z, origin on the ground between her paws. About 20,000 triangles (it was 53,000, she looks the same), 33 bones, 3.7 MB. Do not rebuild her, recolor her or swap in a simpler dog.
 - `real_light.js`: the sun, sky, clouds, shadows, sunset, a short night, lamps, lit windows and the fire. How to use it is at the top of the file.
 - `real_ground.js`: real grass blades and mulch chips around the camera. How to use it is at the top of the file.
 - `real_dog.js`: loads her, grows her fur, blends her moves and tricks, adds her lights and shadow (`real_light.js` steers both). How to use it is at the top of the file. Tested on three.js r147 and r188. Not the same thing as `src/dog.js`, which is the game's own movement code.
@@ -26,7 +27,7 @@ The yard is made to be seen from dog height. The names above mean the same thing
 - Every part starting with `close_`: walls, stones, slabs, shingles, bark, windows, shutters and garage doors, each with real thickness.
 - Every part starting with `beyond_`: grass, street and sidewalk that carry on past the lot, so there is no hard edge.
 - `gate`: the door of the side gate, a part of its own with its origin on the hinge. Shut at `rotation.y = 0`.
-- `house_and_yard.glb` and `world.json` belong together. Always update both at once. The model is 24,028,984 bytes.
+- `house_and_yard.glb` and `world.json` belong together. Always update both at once. The model is 25,115,164 bytes, `dog.glb` is 3,738,464.
 
 ## Build first
 1. Three.js, plain static files, no server, no accounts. Keep every library in the repo.
@@ -37,6 +38,20 @@ The yard is made to be seen from dog height. The names above mean the same thing
 6. Keep the dog on the map. The street is the edge.
 7. Start at the `front_lawn` spot facing the front door, with a Start button that also turns sound on. Make the sounds in code, except the bark, which is a recording of her.
 8. Loading screen with real progress. The model is about 23 MB.
+
+## Sharpness (new, do this first)
+The old `watchSpeed()` in `src/main.js` only ever went down. One slow second while loading, or low power mode, left his iPhone 16 Pro drawing 1 pixel where the screen has 9. That is why the game looked blurry and fake next to the pictures.
+- Delete `watchSpeed()` and everything that only it used (`slow`, `frames`, `capped`, `watching`, `fine`, `cap`). Nothing else may call `setFur`, `setAmount`, `setQuality` or change the ratio.
+- `const sharp = new Sharp({ resize: r => { ratio = r; resize(); }, ro, cover, sun, fixed: params.has('ratio') });` after `sun` and `cover` exist.
+- `sharp.tick(real);` every frame where `watchSpeed(real)` was, from the title screen on. `real` is the true time since the last frame, not the capped one.
+- Three quick taps on the bone counter call `sharp.show()`: a small line with frames a second and sharpness, so he can send a picture of it. `#score` needs `pointer-events: auto` for that.
+- `tests/sharp.mjs` checks it (it needs `sharp` in `window.game`). It replaces `tests/slow.mjs`.
+
+## What changed in the yard (new)
+- Everything on the patio is built from his photos: sofa, two rocking chairs, both tables, umbrella, covered grill, pots, urns, flower box, logs in the fireplace, a round rack with firewood. So are the painted wall and door on the lawn side of the garage, the black fence along the back, the downspouts, the front boards, the siding and every window. Same part names, plus `close_windows`, `close_weave` and `close_cloth`, which are only for looks.
+- The covered step by the glass doors is open on the side by the grill. There is no wall there, she can walk in from that side. `world.json` already knows.
+- `real_light.js`: rooms behind the windows and the yard mirrored in the glass, new flames with sparks, light right under each garden lamp, four small lights in the walls by the back stairs (`lights` in `world.json`), warmer shade, and much less shadow work per frame.
+- `real_ground.js`: cooler green, and clover in the back lawn.
 
 ## The side gate
 - It joins the driveway to the patio by the stepping stones around the chimney. It opens by itself when she gets close, always away from her, and shuts behind her.
@@ -52,7 +67,7 @@ The yard is made to be seen from dog height. The names above mean the same thing
 - Grass and mulch: `const cover = new RealGround(THREE, scene, place)` once, after the place is loaded, then `cover.update(dt, camera, dog.pos)` every frame after the camera has moved. Use her drawn position, the same one the leaves get.
 - Bushes, hedges and trees are twigs of real leaf scans now, and every stone, window and shutter on the front wall stands out from it. They are inside `house_and_yard.glb` under the same names (`plants`, `trees_beyond_the_yard`, `close_...`), so the swaying, the see-through leaves and the camera work as before.
 - Two pictures inside the model are WebP (`EXT_texture_webp`). The three.js loader in the repo reads them as is. Keep `alphaTest` as it is, and do not turn on `alphaToCoverage` for the leaves: it gives them white edges.
-- It draws about 60,000 to 150,000 small triangles near the camera. On a slow phone call `cover.setAmount(0.5)` right after the fur has been lowered to 6, before touching sharpness.
+- It draws about 60,000 to 150,000 small triangles near the camera. `sharp.js` thins it on a slow phone.
 - `tools/pack.mjs` has to copy `real_ground.js` too, next to `gate.js`.
 - Put the new size of `house_and_yard.glb` in `FILES` in `src/scene.js` for the loading bar.
 
@@ -64,10 +79,10 @@ The model no longer has sunlight painted into it. It looks flat and wrong until 
   Anything else added to the scene later needs `sun.add(it)` too, or it glows at night.
 - Every frame, call `sun.update(dt, at)` where `ro.setLight(...)` was called, after the camera and Ro have moved. `at` is her drawn position.
 - Delete what it replaces: `shadeMap`, the `light` variable and `ro.setLight(...)` in `src/main.js`; `sky()`, `scene.fog` and `scene.background` in `src/scene.js`. It sets tone mapping, turns on shadows and hides her old flat shadow by itself.
-- Put 24028984 in `FILES` in `src/scene.js` for the loading bar. `tools/pack.mjs` has to copy `real_light.js` too.
+- Put the sizes above in `FILES` in `src/scene.js` for the loading bar. `tools/pack.mjs` has to copy `real_light.js` and `sharp.js` too.
 - One day takes about 8 minutes. About a minute and a half of it is dark, with a sunset and a sunrise around it. Play starts in the afternoon. Do not make the night longer.
 - A small sun and moon button next to the speaker, same style, and the N key: `sun.skip()`. The sky races to night in about 4 seconds, or from night to morning. Show a moon while `sun.night < .5`, a sun otherwise. Include it in the checks in `tests/strip.mjs`.
-- Slow phone: after the fur is down to 6 and the grass to 0.5, call `sun.setQuality(0)`, then lower sharpness. Put it back to 1 where the other settings are put back.
+- Slow phone: `sharp.js` takes care of fur, grass, light and sharpness. Nothing else may touch them.
 - `sun.night` goes from 0 to 1. Soft crickets made in code when it is above .6 would be nice, muted by the speaker button.
 - It draws the big parts in smaller pieces so nothing behind the camera costs anything. The whole parts stay under their own names but hidden, so collisions and the camera still find them.
 - The far trees and the oak sway by themselves now. Leave `swaying` in `src/scene.js` as it is, the two add up.
@@ -111,7 +126,7 @@ The model no longer has sunlight painted into it. It looks flat and wrong until 
 - Delete the old made-up bark.
 
 ## Rules
-- Aim for 60 frames a second on a recent iPhone. Cap pixel ratio at 2.
+- Aim for 60 frames a second on a recent iPhone. `sharp.js` decides the pixel ratio: it starts at 2, goes up to 2.5 when there is room, and never stays low after a slow spell.
 - Do not show the street address or any person's name in the game or the repo. The dog's name, Ro, is fine.
 - The house is a solid shell. There is no inside yet.
 - Test on a 844 x 390 screen with touch, and check that you can run front lawn to back lawn and back again.

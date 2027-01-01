@@ -14,19 +14,19 @@
 // One whole day takes about 8 minutes. It is dark for about a minute and a half of that, with the sunset and sunrise around it.
 
 const DAY = 385, DUSK = 26, DARK = 50, DAWN = 24, LOOP = DAY + DUSK + DARK + DAWN;     // seconds
-const LAMPS = 8, MAP = 2048, STEP = 2.2;                                               // lamps at once, shadow picture size, seconds between shadow pictures
+const LAMPS = 8, MAP = 2048, STEP = 3, BITE = 26000;                                               // lamps at once, shadow picture size, seconds between shadow pictures, triangles drawn into one per frame
 
 // what the light is like when the sun stands this many degrees up: colors are red, green, blue
 const LOOK = [
   //  up    sun or moon             sky overhead         sky at the horizon   light from the sky   light from the ground  glow round the sun   night
-  [  62, [2.70, 2.50, 2.20], [.105, .255, .610], [.42, .60, .82], [.74, .86, 1.06], [.400, .375, .290], [.50, .42, .30], 0 ],
-  [  28, [2.75, 2.36, 1.84], [.110, .250, .580], [.50, .63, .80], [.72, .81, .98], [.400, .360, .265], [.70, .52, .32], 0 ],
-  [  12, [2.80, 1.92, 1.08], [.110, .215, .480], [.76, .65, .54], [.66, .68, .80], [.360, .300, .215], [1.10, .66, .30], 0 ],
+  [  62, [2.70, 2.50, 2.20], [.105, .255, .610], [.42, .60, .82], [1.02, 1.07, 1.15], [.56, .52, .43], [.50, .42, .30], 0 ],
+  [  28, [2.75, 2.36, 1.84], [.110, .250, .580], [.50, .63, .80], [.98, 1.01, 1.07], [.55, .50, .39], [.70, .52, .32], 0 ],
+  [  12, [2.80, 1.92, 1.08], [.110, .215, .480], [.76, .65, .54], [.84, .82, .87], [.46, .39, .29], [1.10, .66, .30], 0 ],
   [   4, [2.10, 1.02, .40], [.085, .145, .340], [.92, .54, .30], [.53, .50, .60], [.260, .200, .155], [1.35, .58, .20], .25 ],
   [   0, [0, 0, 0], [.050, .085, .240], [.86, .40, .22], [.40, .36, .50], [.160, .120, .115], [1.05, .36, .13], .60 ],
   [  -5, [0, 0, 0], [.018, .034, .115], [.34, .17, .19], [.27, .29, .46], [.092, .086, .112], [.34, .11, .07], .95 ],
-  [ -10, [.16, .23, .38], [.008, .015, .052], [.052, .066, .128], [.185, .240, .400], [.062, .072, .105], [0, 0, 0], 1 ],
-  [ -16, [.26, .37, .60], [.006, .012, .042], [.030, .046, .098], [.175, .235, .400], [.060, .072, .108], [0, 0, 0], 1 ],
+  [ -10, [.14, .20, .33], [.008, .015, .052], [.052, .066, .128], [.160, .208, .345], [.054, .062, .090], [0, 0, 0], 1 ],
+  [ -16, [.22, .31, .50], [.006, .012, .042], [.030, .046, .098], [.150, .200, .340], [.052, .062, .092], [0, 0, 0], 1 ],
 ];
 
 const COMMON = `
@@ -57,8 +57,8 @@ vec3 skyAt(vec3 d) {
 vec3 skyLight(vec3 N, float open) { return mix(uGndAmb, uSkyAmb, N.y * .5 + .5) * open; }
 vec3 lamps(vec3 W, vec3 N, float round) {
   vec3 sum = vec3(0.); if (uNight < .02) return sum;
-  for (int i = 0; i < ${LAMPS}; i++) { vec3 d = uLampAt[i].xyz - W; float q = dot(d, d), f = uLampAt[i].w; if (q > f * f) continue;
-    float k = 1. - q / (f * f); sum += uLampCol[i] * k * k / (.35 + q) * mix(max(dot(N, d) / sqrt(q + .0001), 0.) * .9 + .1, .55, round); }
+  for (int i = 0; i < ${LAMPS}; i++) { vec3 d = uLampAt[i].xyz - W; float q = dot(d, d), f = abs(uLampAt[i].w); if (q > f * f) continue;
+    float k = 1. - q / (f * f); if (uLampAt[i].w < 0.) k *= smoothstep(-.10, .30, d.y / sqrt(q + .0001)); sum += uLampCol[i] * k * k / (.35 + q) * mix(max(dot(N, d) / sqrt(q + .0001), 0.) * .9 + .1, .55, round); }
   return sum;
 }`;
 
@@ -75,7 +75,10 @@ vec3 lightUp(vec3 a, float open, vec3 pic) {
       N = (vec4(N, 0.) * viewMatrix).xyz; }
   #endif
   float ndl = dot(N, uSunDir), r = uFine > .5 ? .00052 : 0.; vec3 L = vec3(0.), shine = vec3(0.);
-  float near = smoothstep(.06, .62, length((vWorld - uRo.xyz) * vec3(1., 1.5, 1.))); open = (.20 + .80 * open) * mix(.55, 1., near);
+  float near = smoothstep(.06, .62, length((vWorld - uRo.xyz) * vec3(1., 1.5, 1.))); open = (.24 + .76 * open) * mix(.55, 1., near);
+  #ifdef LEAF
+    open = .30 + .70 * open;
+  #endif
   #ifdef LEAF
     float see = seeSun(vWorld + uSunDir * .20, r * 1.6); if (see > 0.) see *= seeRo(vWorld, r * 2.);
     float through = pow(max(dot(-V, uSunDir), 0.), 3.) * .55;
@@ -89,7 +92,17 @@ vec3 lightUp(vec3 a, float open, vec3 pic) {
   #ifdef LEAF
     a = max(mix(vec3(dot(a, vec3(.3, .6, .1))), a, 1.02), 0.);
   #endif
+  a *= mix(vec3(1.), vec3(.80, .94, .86), uKind.w);      // the lawn: cooler green
   vec3 c = a * L + shine;
+  #ifdef ROOM
+    // a window: the room behind it, and the sky and the trees across the yard mirrored in the glass
+    { vec3 bent = normalize(N + .010 * vec3(sin(vWorld.y * 9. + vWorld.x * 3.), sin(vWorld.x * 7. + vWorld.z * 8.), sin(vWorld.y * 6. - vWorld.z * 4.))), R = reflect(-V, bent);
+      float edge = 1. - max(dot(N, V), 0.), f = .13 + .82 * edge * edge * edge * edge, way = atan(R.z, R.x), line = .21 + .07 * sin(way * 7.) + .035 * sin(way * 19. + 1.) + .018 * sin(way * 53.);
+      vec3 woods = vec3(.030, .050, .020) * (uSkyAmb.g + .35 * uSunCol.g) * (1. + .35 * sin(way * 97.) * sin(R.y * 71.)), m = mix(woods, skyAt(vec3(R.x, max(R.y, .0), R.z)), smoothstep(line - .035, line + .035, R.y));
+      float lum = dot(pic, vec3(.3, .6, .1)), see = ndl > 0. ? seeSun(vWorld + N * .05, 0.) : 0.;
+      c = a * (uSkyAmb * .42 * (.3 + .7 * open) + uSunCol * see * ndl * .16) * (1. - f) + m * f * (.35 + .65 * open) + uSunCol * pow(max(dot(R, uSunDir), 0.), 700.) * 5. * see;
+      float lit = own < .4 ? vFace.y / .30 : 0.; if (lit > .02 && uNight > .02) { float on = smoothstep(.45 + .35 * lit, .62 + .35 * lit, uNight), lamp = smoothstep(.50, .66, lum) * step(.7, lit); c += pic * vec3(1., .70, .36) * on * (.55 + .75 * lit) * (1. + 1.3 * lamp); } }
+  #endif
   #ifdef GLASS
     // windows: the sky mirrored by day, a lamp behind them at night
     if (pic.b > pic.r * 1.42 && pic.b < .22) {
@@ -130,9 +143,9 @@ void main() {
 // [roughness from the picture in meters, shine, how tight the shine is]
 const KIND = {
   stone: [.0060, .05, 18], ledgestone: [.0075, .035, 14], slabs: [.0035, .09, 26], bluestone: [.0035, .09, 26], ledge: [.010, .03, 12], mulch: [.012, .012, 10], bark: [.016, .02, 10],
-  siding: [.0016, .02, 14], stucco: [.002, .015, 12], concrete: [.0022, .03, 16], asphalt: [.0045, .05, 14], trim: [0, .09, 36], grass: [.010, 0, 10], sidegrass: [.010, 0, 10], house_photos: [0, .06, 26],
+  siding: [.0016, .02, 14], stucco: [.002, .015, 12], concrete: [.0022, .03, 16], asphalt: [.0045, .05, 14], trim: [0, .05, 24], weave: [.0030, .008, 8], cloth: [.0008, .012, 10], windows: [0, 0, 20], grass: [.010, 0, 10], sidegrass: [.010, 0, 10], house_photos: [0, .06, 26],
 };
-const HIDDEN = /^(ground|beyond|land_beyond|close_(ledgestone|slabs|mulch|bluestone))/;       // these never throw a shadow worth drawing
+const HIDDEN = /^(ground|beyond|land_beyond|close_(ledgestone|slabs|mulch|bluestone|stone|siding|stucco|windows|ledge))/;       // these never throw a shadow worth drawing
 
 const lerp = (a, b, t) => a + (b - a) * t, soft = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -195,9 +208,9 @@ export class RealLight {
     const flat = new Map(), faces = new Set(); this.place.traverse(o => { if (o.isMesh && o.geometry.attributes._face) faces.add(o.material); });
     this.place.traverse(o => { if (!o.isMesh || o.geometry.attributes._face || !faces.has(o.material)) return; let c = flat.get(o.material); if (!c) { c = o.material.clone(); c.onBeforeCompile = o.material.onBeforeCompile; c.customProgramCacheKey = o.material.customProgramCacheKey; flat.set(o.material, c); } o.material = c; });
     this.place.traverse(o => {
-      if (!o.isMesh || seen.has(o.material)) return; const m = o.material, before = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m), name = m.name, leaf = name === 'leaves', glass = name === 'trim';
-      seen.set(m, 1); if (leaf) this.leaf = m; const face = !!o.geometry.attributes._face, kind = { value: new T.Vector4(...(KIND[name] || [0, .02, 14]), 0) };
-      m.defines = { ...(m.defines || {}), ...(leaf ? { LEAF: 1 } : {}), ...(face ? { FACE: 1 } : {}), ...(glass ? { GLASS: 1 } : {}) }; m.fog = false;
+      if (!o.isMesh || seen.has(o.material)) return; const m = o.material, before = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m), name = m.name, leaf = name === 'leaves', glass = name === 'trim', room = name === 'windows';
+      seen.set(m, 1); if (leaf) this.leaf = m; const face = !!o.geometry.attributes._face, kind = { value: new T.Vector4(...(KIND[name] || [0, .02, 14]), /^(grass|far_ground)$/.test(name) ? 1 : 0) };
+      m.defines = { ...(m.defines || {}), ...(leaf ? { LEAF: 1 } : {}), ...(face ? { FACE: 1 } : {}), ...(glass ? { GLASS: 1 } : {}), ...(room ? { ROOM: 1 } : {}) }; m.fog = false;
       m.onBeforeCompile = (s, r) => {
         before?.call(m, s, r); Object.assign(s.uniforms, this.u, { uKind: kind });
         s.vertexShader = '#ifdef FACE\nattribute vec3 _face;\n#endif\nvarying vec3 vWorld, vFace, vCam; uniform float uClock;\n' + s.vertexShader.replace('#include <project_vertex>', (leaf ? `{ // tall trees lean slowly, more the higher up
@@ -295,7 +308,9 @@ export class RealLight {
     const T = this.T, solid = new T.ShaderMaterial({ side: T.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3, vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'void main() { gl_FragColor = vec4(1.); }' });
     const leaf = new T.ShaderMaterial({ side: T.DoubleSide, colorWrite: false, uniforms: { map: { value: this.leaf?.map } }, vertexShader: 'varying vec2 vU; varying vec3 vP; void main() { vU = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform sampler2D map; varying vec2 vU; varying vec3 vP; void main() { if (vP.y > 6.5 && (abs(vP.x) > 15.5 || vP.z > 18.5 || vP.z < -34.)) discard; /* trees past the lot stay low, or the house would never see the evening sun */ if (texture2D(map, vU, -1.).a < .42) discard; gl_FragColor = vec4(1.); }' });
     this.stage = new T.Scene(); this.casters = []; this.eye = new T.OrthographicCamera(-1, 1, 1, -1, 1, 400); this.place.updateMatrixWorld(true);
-    this.place.traverse(o => { if (!o.isMesh || HIDDEN.test(o.name)) return; const c = new T.Mesh(o.geometry, o.material === this.leaf ? leaf : solid); c.matrixAutoUpdate = false; c.matrix.copy(o.matrixWorld); c.frustumCulled = false; c.userData.of = o; c.visible = false; this.stage.add(c); this.casters.push(c); });
+    this.place.traverse(o => { if (!o.isMesh || HIDDEN.test(o.name) || o.name.startsWith('piece_of_')) return; const all = o.geometry.index.count;
+      for (let from = 0; from < all; from += BITE * 3) { let g = o.geometry; if (all > BITE * 3) { g = new T.BufferGeometry(); g.setIndex(o.geometry.index); g.setAttribute('position', o.geometry.attributes.position); if (o.geometry.attributes.uv) g.setAttribute('uv', o.geometry.attributes.uv); g.setDrawRange(from, Math.min(BITE * 3, all - from)); }
+        const c = new T.Mesh(g, o.material === this.leaf ? leaf : solid); c.matrixAutoUpdate = false; c.matrix.copy(o.matrixWorld); c.frustumCulled = false; c.userData.of = o; c.userData.size = Math.min(BITE, (all - from) / 3); c.visible = false; this.stage.add(c); this.casters.push(c); } });
     this.maps = [this.shade(MAP), this.shade(MAP)]; this.front = 0; this.at = -1; this.fade = 0; this.u.uShadeA.value = this.maps[0].depthTexture; this.u.uShadeB.value = this.maps[1].depthTexture;
     const b = new T.Box3(new T.Vector3(-15.5, -3.2, -34), new T.Vector3(15.5, 9.5, 20.5)); this.corners = []; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) this.corners.push(new T.Vector3(x, y, z));
   }
@@ -318,28 +333,53 @@ export class RealLight {
       const s = this.sun(this.time + (this.race ? 0 : long)), dir = s.up < -4.5 ? u.uMoonDir.value : s; if (dir.y < .012) { dir.y = .012; dir.normalize(); }
       (back ? u.uMatB : u.uMatA).value.copy(this.aim(dir)); this.next = dir.clone(); this.view = { p: this.eye.position.clone(), q: this.eye.quaternion.clone(), b: [this.eye.left, this.eye.right, this.eye.top, this.eye.bottom] }; this.at = 0; this.fade = 0;
     }
-    if (this.at < n) { const some = this.race ? n : this.at + 3; this.draw(this.maps[back], this.at, some, this.at === 0); this.at = some; return; }
+    if (this.at < n) { let some = this.at, sum = 0; while (some < n && (some === this.at || sum + this.casters[some].userData.size <= BITE)) sum += this.casters[some++].userData.size; if (this.race) some = n; this.draw(this.maps[back], this.at, some, this.at === 0); this.at = some; return; }
     this.fade += dt / long; setBlend(soft(0, 1, this.fade)); if (this.fade >= 1) { this.front = back; this.drawn = this.next; this.at = -1; this.fade = 0; setBlend(0); }
   }
 
   // ---------- lamps
   makeLamps(list) {
     const T = this.T; this.lamps = list.map((l, i) => ({ at: new T.Vector3(...l.at), kind: l.kind, reach: l.reach ?? 6, color: new T.Vector3(...(l.color || [1, .62, .28])).multiplyScalar(l.power ?? 1), k: 0, order: (i * .618) % 1 }));
-    const seen = this.lamps.filter(l => l.kind !== 'window' && l.kind !== 'fire'), g = new T.BufferGeometry(), P = new Float32Array(seen.length * 3), S = new Float32Array(seen.length * 2); seen.forEach((l, i) => { l.at.toArray(P, i * 3); S[i * 2] = l.kind === 'path' ? .55 : l.kind === 'fire' ? 1.5 : .95; S[i * 2 + 1] = l.order; }); this.seen = seen;
+    const seen = this.lamps.filter(l => l.kind !== 'window' && l.kind !== 'fire'), g = new T.BufferGeometry(), P = new Float32Array(seen.length * 3), S = new Float32Array(seen.length * 2); seen.forEach((l, i) => { l.at.toArray(P, i * 3); S[i * 2] = l.kind === 'path' ? .42 : l.kind === 'wall' ? .60 : l.kind === 'fire' ? 1.5 : .95; S[i * 2 + 1] = l.order; }); this.seen = seen;
     g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aSize', new T.BufferAttribute(S, 2));
     this.halo = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { ...this.u, uTall: { value: 400 } }, vertexShader: 'attribute vec2 aSize; uniform float uTall, uNight, uClock; varying float vOn; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); p.xyz *= 1. - .16 / max(length(p.xyz), .4); float fire = step(1.2, aSize.x); vOn = smoothstep(.35 + .3 * aSize.y, .5 + .3 * aSize.y, uNight) * mix(1., .8 + .2 * sin(uClock * 9.) * sin(uClock * 5.3), fire); gl_Position = projectionMatrix * p; gl_PointSize = min(aSize.x * uTall / max(-p.z, .3), 420.); }', fragmentShader: 'varying float vOn; void main() { float r = length(gl_PointCoord - .5) * 2.; if (r > 1. || vOn < .01) discard; float k = 1. - r; gl_FragColor = vec4(vec3(1., .66, .32) * (k * k * .20 + pow(k, 9.) * 1.8) * vOn, 1.);\n#include <colorspace_fragment>\n}' }));
     this.halo.frustumCulled = false; this.halo.renderOrder = 30; this.halo.raycast = () => {}; this.scene.add(this.halo);
     const fire = this.lamps.find(l => l.kind === 'fire'); if (!fire) return;
-    const flame = new T.Mesh(new T.PlaneGeometry(.95, .62), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { uClock: this.u.uClock, uNight: this.u.uNight, uNoise: this.sky.material.uniforms.uNoise }, vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: 'varying vec2 vU; uniform float uClock, uNight; uniform sampler2D uNoise; void main() { vec2 p = vec2(vU.x * 2. - 1., vU.y); float n = texture2D(uNoise, vec2(p.x * .22, p.y * .20 - uClock * .22)).r * .6 + texture2D(uNoise, vec2(p.x * .5 + .3, p.y * .42 - uClock * .46)).g * .4; float h = (1. - p.x * p.x * 1.05) * (.35 + 1.05 * n) - p.y * 1.02; float a = smoothstep(.0, .42, h) * smoothstep(0., .10, p.y + .04); vec3 c = mix(vec3(1.3, .26, .03), vec3(1.7, 1.05, .34), smoothstep(.12, .62, h)); gl_FragColor = vec4(c * a * smoothstep(.55, .9, uNight), 1.);\n#include <colorspace_fragment>\n}' }));
-    const f = list.find(l => l.kind === 'fire'); flame.position.set(...(f.flame || f.at)); flame.rotation.y = f.turn || 0; flame.renderOrder = 29; flame.raycast = () => {}; this.flame = flame; this.scene.add(flame);
+    this.makeFire(list.find(l => l.kind === 'fire'));
+  }
+  // Flames that lick up in tongues from between the logs, embers that breathe under them, and a few sparks going up the chimney
+  makeFire(f) {
+    const T = this.T, box = new T.Group(), u = { uClock: this.u.uClock, uNight: this.u.uNight, uNoise: this.sky.material.uniforms.uNoise }; box.position.set(...(f.flame || f.at)); box.position.y -= .245; box.rotation.y = f.turn || 0;
+    const glow = { transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending };
+    const flame = (w, h, seed, power) => new T.Mesh(new T.PlaneGeometry(w, h).translate(0, h / 2, 0), new T.ShaderMaterial({ ...glow, uniforms: { ...u, uSeed: { value: seed }, uPower: { value: power } }, vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec2 vU; uniform float uClock, uNight, uSeed, uPower; uniform sampler2D uNoise;
+        void main() {
+          vec2 p = vec2(vU.x * 2. - 1., vU.y); float t = uClock + uSeed * 7.3;
+          vec3 a = texture2D(uNoise, vec2(p.x * .16 + uSeed, p.y * .13 - t * .17)).rgb, b = texture2D(uNoise, vec2(p.x * .46 - uSeed, p.y * .30 - t * .41)).rgb;
+          float x = p.x + ((a.r - .5) * 1.15 + (b.g - .5) * .55) * p.y, heat = 0.;
+          for (int i = 0; i < 6; i++) { float k = float(i), c = (k - 2.5) * .29 + .05 * sin(t * 1.3 + k * 2.4), life = texture2D(uNoise, vec2(k * .173 + uSeed, t * .075)).r;
+            float top = (1.02 - .62 * abs(c)) * (.42 + .95 * smoothstep(.28, .72, life)), y = p.y / top, w = .215 * pow(max(1. - y, 0.), .62) * (.55 + .8 * smoothstep(0., .22, y)) + .002; float d = abs(x - c - .10 * y * sin(t * 2.1 + k * 1.7)) / w;
+            heat += smoothstep(1., .05, d) * (1.08 - y) * step(y, 1.); }
+          heat -= (1. - b.b) * .42 * (.35 + p.y) + smoothstep(.80, 1., abs(p.x)) * 1.5; float body = smoothstep(.10, .34, heat) * smoothstep(0., .05, p.y);
+          vec3 c = mix(vec3(.95, .13, .012), vec3(1.55, .50, .045), smoothstep(.12, .48, heat)); c = mix(c, vec3(1.9, 1.15, .30), smoothstep(.45, .95, heat)); c = mix(c, vec3(2.1, 1.75, .95), smoothstep(.95, 1.55, heat) * smoothstep(.55, .05, p.y));
+          gl_FragColor = vec4(c * body * uPower * smoothstep(.35, .7, uNight), 1.);
+          #include <colorspace_fragment>
+        }` }));
+    const back = flame(.98, .62, .37, .34), mid = flame(.86, .68, .11, .46), front = flame(.60, .40, .71, .30); back.position.z = -.14; mid.position.z = -.02; front.position.z = .11;
+    const coals = new T.Mesh(new T.PlaneGeometry(.98, .46).rotateX(-Math.PI / 2), new T.ShaderMaterial({ ...glow, uniforms: u, vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'varying vec2 vU; uniform float uClock, uNight; uniform sampler2D uNoise; void main() { vec2 p = vU * 2. - 1.; float n = texture2D(uNoise, vU * vec2(1.9, .9)).b, m = texture2D(uNoise, vU * .6 + uClock * .035).r; float k = smoothstep(.42, .70, n * .75 + m * .35) * smoothstep(1., .35, length(p * vec2(.95, 1.))); gl_FragColor = vec4(mix(vec3(.9, .10, .01), vec3(1.9, .75, .14), k) * k * 1.3 * smoothstep(.3, .6, uNight), 1.);\n#include <colorspace_fragment>\n}' })); coals.position.y = -.05;
+    const n = 16, g = new T.BufferGeometry(), P = new Float32Array(n * 3); for (let i = 0; i < n; i++) { P[i * 3] = i / n; P[i * 3 + 1] = i * .618 % 1; P[i * 3 + 2] = i * .381 % 1; } g.setAttribute('position', new T.BufferAttribute(P, 3));
+    const sparks = new T.Points(g, new T.ShaderMaterial({ ...glow, uniforms: { ...u, uTall: this.halo.material.uniforms.uTall }, vertexShader: 'uniform float uClock, uTall, uNight; varying float vK; void main() { float l = fract(uClock * (.28 + .25 * position.y) + position.x); vec3 p = vec3((position.y - .5) * .62 + .10 * sin(l * 9. + position.x * 40.) * l, .10 + l * 1.05, (position.z - .5) * .22); vK = (1. - l) * smoothstep(0., .1, l) * smoothstep(.4, .7, uNight) * step(.45, fract(position.x * 7.3 + floor(uClock * (.28 + .25 * position.y) + position.x) * .37)); vec4 q = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * q; gl_PointSize = max(.011 * uTall / max(-q.z, .3), 1.5); }',
+      fragmentShader: 'varying float vK; void main() { float r = length(gl_PointCoord - .5) * 2.; if (r > 1. || vK < .01) discard; gl_FragColor = vec4(vec3(2., .85, .22) * vK * (1. - r * r), 1.);\n#include <colorspace_fragment>\n}' }));
+    [coals, back, mid, sparks, front].forEach((m, i) => { m.renderOrder = 29 + i * .1; m.raycast = () => {}; m.frustumCulled = false; box.add(m); }); this.flame = box; this.scene.add(box); this.tongues = [back, mid, front]; this.turn = box.rotation.y;
   }
   light(dt) {
     const u = this.u, eye = this.camera.position, on = this.night > .02; this.halo.visible = on; if (this.flame) this.flame.visible = on; this.halo.material.uniforms.uTall.value = this.renderer.getDrawingBufferSize(new this.T.Vector2()).y / (2 * Math.tan(this.camera.fov * .00872665));
     if (!on) { for (const c of u.uLampCol.value) c.setScalar(0); this.near?.forEach(p => { p.intensity = 0; }); return; }
-    for (const l of this.lamps) { l.d = l.at.distanceTo(eye) - l.reach; const go = soft(.35 + .3 * l.order, .5 + .3 * l.order, this.night) * soft(20, 13, l.d); l.k = go * (l.kind === 'fire' ? .82 + .18 * Math.sin(this.clock * 9.1) * Math.sin(this.clock * 5.3 + 1) + .1 * Math.sin(this.clock * 17) : 1); }
+    for (const l of this.lamps) { l.d = l.at.distanceTo(eye) - l.reach; const go = soft(.35 + .3 * l.order, .5 + .3 * l.order, this.night) * soft(20, 13, l.d); l.k = go * (l.kind === 'fire' ? .86 + .12 * Math.sin(this.clock * 7.1) * Math.sin(this.clock * 4.3 + 1) + .07 * Math.sin(this.clock * 13.7) + .05 * Math.sin(this.clock * 2.1) : 1); }
+    if (this.tongues) { const a = Math.atan2(eye.x - this.flame.position.x, eye.z - this.flame.position.z) - this.turn, t = Math.max(-.6, Math.min(.6, Math.atan2(Math.sin(a), Math.cos(a)))); for (const m of this.tongues) m.rotation.y = t; }
     const by = [...this.lamps].sort((a, b) => a.d - b.d);
-    for (let i = 0; i < LAMPS; i++) { const l = by[i]; if (!l) { u.uLampCol.value[i].setScalar(0); continue; } u.uLampAt.value[i].set(l.at.x, l.at.y, l.at.z, l.reach); u.uLampCol.value[i].copy(l.color).multiplyScalar(l.k); }
+    for (let i = 0; i < LAMPS; i++) { const l = by[i]; if (!l) { u.uLampCol.value[i].setScalar(0); continue; } u.uLampAt.value[i].set(l.at.x, l.at.y, l.at.z, l.kind === 'path' ? -l.reach : l.reach); u.uLampCol.value[i].copy(l.color).multiplyScalar(l.k); }
     if (this.near) { const p = this.dog.object.position; for (const l of this.lamps) { const q = l.at.distanceToSquared(p); l.near = l.k * Math.max(0, 1 - q / (l.reach * l.reach)) ** 2 / (.35 + q); } by.sort((a, b) => b.near - a.near); this.near.forEach((s, i) => { const l = by[i]; if (!l || l.near <= 0) { s.intensity = 0; return; } s.position.copy(l.at); s.distance = l.reach; s.color.setRGB(l.color.x, l.color.y, l.color.z); s.intensity = l.k * Math.PI * .9; }); }
   }
 
