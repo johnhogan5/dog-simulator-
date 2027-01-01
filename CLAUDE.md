@@ -27,7 +27,7 @@ The yard is made to be seen from dog height. The names above mean the same thing
 - Every part starting with `close_`: walls, stones, slabs, shingles, bark, windows, shutters and garage doors, each with real thickness.
 - Every part starting with `beyond_`: grass, street and sidewalk that carry on past the lot, so there is no hard edge.
 - `gate`: the door of the side gate, a part of its own with its origin on the hinge. Shut at `rotation.y = 0`.
-- `house_and_yard.glb` and `world.json` belong together. Always update both at once. The model is 25,093,348 bytes, `dog.glb` is 3,738,464.
+- `house_and_yard.glb` and `world.json` belong together. Always update both at once. The model is 25,115,164 bytes, `dog.glb` is 3,738,464.
 
 ## Build first
 1. Three.js, plain static files, no server, no accounts. Keep every library in the repo.
