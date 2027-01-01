@@ -42,9 +42,11 @@ async function lift(id) {
 const center = async s => { const b = await page.locator(s).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 const STICK = [87, 305], THROW = 42;
 const steer = (ang, yaw, k = 1) => { const a = yaw - ang; return touch(1, STICK[0] + Math.sin(a) * THROW * k, STICK[1] - Math.cos(a) * THROW * k); };
+// fur=n in the query thins her fur, for machines without a graphics chip. The game itself knows nothing about it.
+async function open(query) { await page.goto(url + query); await page.waitForFunction('window.game', null, { timeout: 40000 }); const fur = new URLSearchParams(query).get('fur'); if (fur) await page.evaluate(n => game.ro.setFur(n), +fur); }
 // Through the title screen the way a player goes. skip: tap past the intro.
 async function begin(query = '?ratio=.4&every=8&fur=0', skip = true) {
-  await page.goto(url + query); await page.waitForFunction('window.game', null, { timeout: 40000 }); await page.tap('#tap');
+  await open(query); await page.tap('#tap');
   await page.waitForTimeout(450); if (skip) await page.tap('#title');
   await page.waitForFunction(() => game.title.phase === 'menu' && game.title.t > .5, null, { timeout: 30000 });       // the menu ignores taps at first, in game time
   await page.tap('#start'); await page.waitForFunction(() => game.title.phase === 'play', null, { timeout: 15000 }); await page.waitForTimeout(900);
@@ -63,4 +65,4 @@ const pass = async ms => { const until = await page.evaluate(m => game.sun.clock
 const settle = async () => { await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await page.waitForFunction(() => !document.getAnimations().some(a => a instanceof CSSTransition && a.playState !== 'finished')); };
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) process.exitCode = 1; };
 
-export { lockstep, step, pass, settle, begin, page, shot, state, touch, lift, center, steer, check, errors, url, out, browser, server, findPath, STICK };
+export { lockstep, step, pass, settle, open, begin, page, shot, state, touch, lift, center, steer, check, errors, url, out, browser, server, findPath, STICK };

@@ -32,6 +32,7 @@ For a host that refuses `.glb` or `.wav` files, `node tools/pack.mjs <folder>` m
 - `src/dog.js` movement, `real_dog.js` and `dog.glb` Ro herself, `src/title.js` intro and menu
 - `src/physics.js` Rapier world, `src/terrain.js` turns `world.json` into walls and ledges
 - `real_light.js` sun, sky, shadows, the short night and its lamps
+- `sharp.js` how sharp the picture is, and how much fur and grass, for the phone it runs on. Three quick taps on the bone counter show the speed
 - `real_ground.js` grass blades and mulch chips near the camera, `gate.js` the side gate
 - `src/bones.js` where the bones hide
 - `src/surfaces.js` which ground is grass, stone, driveway or mulch
@@ -43,7 +44,7 @@ For a host that refuses `.glb` or `.wav` files, `node tools/pack.mjs <folder>` m
 - `node tests/route.mjs <folder> 1 trot` (or `sprint`) front lawn to back lawn and back with real touches at 844 x 390
 - `node tests/strip.mjs <folder> 1` nothing cut off or overlapping at the sizes an iPhone gives, the ball marker included
 - `node tests/route.mjs <folder> 1 sprint 100 gate` driveway, side gate, patio and back (or `trot`)
-- `node tests/slow.mjs <folder> 2` what a slow phone gives up, and in which order: fur, grass, shadows, sharpness
+- `node tests/sharp.mjs <folder> 3` a slow spell makes the picture lighter, and it comes back
 - `node tests/sky.mjs <folder> 1` afternoon, sunset, night and morning, with pictures
 - `node tests/leaves.mjs <folder> 1` the camera keeps out of leaves and off the ground
 - `node tests/controls.mjs <folder> 1` every button, two thumbs at once, tricks, the ball

@@ -51,6 +51,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 /* bones found, and a word when something good happens */
 #score { position: absolute; left: calc(max(var(--l), 12px) + 6px); top: calc(var(--t) + 12px); width: 96px; pointer-events: none; }
+.playing #score { pointer-events: auto; touch-action: none; }
 #bones { display: flex; align-items: center; justify-content: center; gap: 7px; height: 32px; border-radius: 16px; background: rgba(20,28,20,.42); color: #fff; font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; transform-origin: 20% 50%; }
 #zoom { height: 9px; margin-top: 5px; border-radius: 5px; background: rgba(20,28,20,.42); border: 1px solid rgba(255,255,255,.55); overflow: hidden; }
 #zoom i { display: block; height: 100%; background: #ffc31f; transform-origin: 0 50%; transform: scaleX(0); }

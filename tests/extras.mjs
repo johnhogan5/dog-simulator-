@@ -1,4 +1,4 @@
-// The extras, on a phone-size screen with real touches: the hidden bones and their counter, the zoomies meter, and digging in the garden beds.
+// The extras, on a phone-size screen with real touches: the hidden bones and their counter, the zoomies meter, digging in the garden beds, and the speed line.
 import { begin, page, check, errors, browser, server, shot, pass, touch, lift, center } from './play.mjs';
 await begin('?ratio=1&every=6&fur=0'); const run = (f, a) => page.evaluate(f, a); await run(() => { game.sun.shadows = () => {}; });
 const put = (x, z, a) => run(([x, z, a]) => { Object.assign(game.dog.pos, { x, z, y: game.terrain.ground(x, z) }); game.dog.speed = game.dog.vx = game.dog.vz = 0; game.dog.stepOffset = 0; game.dog.heading = a; game.follow.snap(x, game.dog.pos.y, z, a); }, [x, z, a]);
@@ -31,5 +31,11 @@ await touch(3, ...await center('#dig')); await pass(1100); check(await run(() =>
 await lift(3); await pass(900); const n = await run(() => raked); await pass(500); check(await run(n => raked === n && game.ro.actions.dig.getEffectiveWeight() < .05, n), 'letting go stops');
 await touch(3, ...await center('#dig')); await pass(500); await touch(1, 87, 262); await pass(700); check(await run(() => game.ro.actions.dig.getEffectiveWeight() < .1 && game.dog.speed > .5), 'moving stops it too'); await lift(1); await lift(3);
 await put(-8.6, -.6, 1.2); await pass(500); await page.keyboard.down('KeyF'); await pass(900); check(await run(n => raked > n + 2, n), 'F digs on a keyboard'); await page.keyboard.up('KeyF');
+
+// ---------- three quick taps on the bone counter: the speed line. As a player has it, with the sharpness free to move
+await begin('?every=100000&fur=0');
+const line = () => run(() => document.getElementById('speed')?.textContent ?? null), tap = n => run(async n => { const e = document.getElementById('bones'); for (let i = 0; i < n; i++) { e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 50 })); e.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 50 })); await new Promise(r => setTimeout(r, 120)); } }, n);
+await page.touchscreen.tap(...await center('#bones')); check(await run(() => document.elementFromPoint(66, 28).closest('#score') !== null), 'the counter can be tapped'); await page.waitForTimeout(1100);
+await tap(2); await page.waitForTimeout(1100); check(await line() === null, 'two taps do nothing'); await tap(3); check(/^\d+ frames a second, sharpness [\d.]+ of [\d.]+$/.test(await line()), `three show the speed line: ${await line()}`); await shot('speed_line'); await page.waitForTimeout(1000); await tap(3); check(await line() === null, 'three more hide it');
 
 check(errors.length === 0, 'no errors ' + errors.join('; ')); await browser.close(); server.close(); process.exit();

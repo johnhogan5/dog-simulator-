@@ -14,6 +14,7 @@ import { surfaceAt, layGround } from './surfaces.js';
 import { Gate } from '../gate.js';
 import { RealGround } from '../real_ground.js';
 import { RealLight } from '../real_light.js';
+import { Sharp } from '../sharp.js';
 import { Finder } from './finder.js';
 import { Bones } from './bones.js';
 import { clamp, ease, lerp, smooth, wrap } from './util.js';
@@ -68,7 +69,7 @@ async function boot() {
   for (const o of [ball.mesh, ballShadow, bits.bits, bits.puffs, bones.group]) sun.add(o);           // anything added to the scene later needs this too, or it glows at night
 
   // ---------- size and sharpness
-  let finder = null; const cap = Math.min(window.devicePixelRatio || 1, 2); let ratio = +params.get('ratio') || cap;
+  let finder = null, ratio = +params.get('ratio') || 1;
   function resize() {
     const w = innerWidth, h = innerHeight; $('brand').style.setProperty('--k', (h > w ? Math.min(1, w / 400) : clamp((h - 20) / 285, .5, 1.5)).toFixed(3));
     renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
@@ -76,18 +77,10 @@ async function boot() {
   }
   finder = new Finder($('finder'), () => [el.stick, el.sprint, el.jump, el.bark, el.ball, el.tricks, el.mute, el.sky, $('full'), $('score'), ...(document.body.classList.contains('bed') ? [el.dig] : []), ...(document.body.classList.contains('tricks') ? TRICKS.map(k => el[k]) : [])]);
   addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); resize();
-  // If the phone cannot keep up, thin her fur first, then the grass, then use simpler shadows, then draw slightly fewer pixels.
-  let slow = 0, frames = 0, capped = 0, watching = true, fine = 1, fur = +(params.get('fur') ?? 10); if (fur < 10) ro.setFur(fur);
-  function watchSpeed(dt) {
-    if (!watching || params.has('ratio') || dt > .2) return;
-    slow += dt; if (++frames < 90) return;
-    const avg = slow / frames; slow = frames = 0;
-    if (avg < 1 / 50) return;
-    // A steady 30 that nothing changes is the phone saving battery, not struggling: put it all back.
-    capped = Math.abs(avg * 30 - 1) < .025 ? capped + 1 : 0;
-    if (capped > 3) { watching = false; fur = 10; ro.setFur(10); cover.setAmount(1); sun.setQuality(fine = 1); ratio = cap; resize(); return; }
-    if (fur > 6) ro.setFur(fur -= 2); else if (cover.amount > .5) cover.setAmount(.5); else if (fine) sun.setQuality(fine = 0); else if (ratio > 1.5) { ratio -= .25; resize(); } else if (fur > 3) ro.setFur(--fur); else if (ratio > 1) { ratio = Math.max(1, ratio - .25); resize(); }
-  }
+  // The one place that decides sharpness, fur, grass and light. Nothing else may touch them.
+  const sharp = new Sharp({ resize: r => { ratio = r; resize(); }, ro, cover, sun, fixed: params.has('ratio') });
+  let taps = [];
+  $('score').addEventListener('pointerdown', e => { taps = [...taps.filter(t => e.timeStamp - t < 900), e.timeStamp]; if (taps.length === 3) { taps = []; sharp.show(); } });      // three quick taps on the bone counter: the speed line
 
   // ---------- one step of the game
   let spare = 0, last = performance.now(), rustleWait = 0, dustWait = 0, lean = 0, slope = 0, plant = 0, ask = null, askT = 0, barkAt = -9, again = 0, bored = 0, clock = 0;
@@ -120,7 +113,7 @@ async function boot() {
   function frame(now) {
     requestAnimationFrame(frame);
     const real = (now - last) / 1000; last = now; if (real <= 0) return;
-    const dt = Math.min(real, .1); watchSpeed(real);
+    const dt = Math.min(real, .1); sharp.tick(real);
     advance(dt); if (++drawn % every === 0) renderer.render(scene, cam3);
   }
 
@@ -272,7 +265,7 @@ async function boot() {
   advance(STEP); await renderer.compileAsync(scene, cam3); renderer.render(scene, cam3);
   progress('build', 1, 'Ready'); document.body.classList.replace('loading', 'ready');
   last = performance.now(); requestAnimationFrame(frame);
-  window.game = { sun, bones, get zoom() { return zoom; }, get wild() { return wild; }, get fine() { return fine; }, cover, gate, finder, leaves, leafy: physics.leaves, dog, ro, title, ball, input, follow, terrain, get fur() { return fur; }, sound, renderer, advance, scene, camera: cam3, get ratio() { return ratio; }, set ratio(r) { ratio = r; resize(); } };   // for tests
+  window.game = { sun, bones, get zoom() { return zoom; }, get wild() { return wild; }, sharp, cover, gate, finder, leaves, leafy: physics.leaves, dog, ro, title, ball, input, follow, terrain, sound, renderer, advance, scene, camera: cam3, get ratio() { return ratio; } };   // for tests
 }
 
 const rand2 = (a, b) => a + Math.random() * (b - a);
