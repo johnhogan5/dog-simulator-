@@ -8,6 +8,7 @@ import { Dog } from '../src/dog.js';
 import { surfaceAt, layGround } from '../src/surfaces.js';
 import { Gate } from '../gate.js';
 import { findPath } from './path.mjs';
+import { hidingPlaces, finds } from '../src/bones.js';
 
 const json = JSON.parse(fs.readFileSync(new URL('../world.json', import.meta.url)));
 const terrain = makeTerrain(json);
@@ -48,6 +49,12 @@ test('front lawn to back lawn and back again, trotting and sprinting', () => {
 });
 
 test('every named spot can be reached', () => { for (const k in S) if (k !== 'front_lawn') drive(S.front_lawn, S[k], false); });
+
+test('every hidden bone can be reached on foot', () => {
+  const list = hidingPlaces(terrain); assert.equal(list.length, Object.keys(S).length);
+  for (const p of list) { const d = drive(S.front_lawn, [p.x, p.y, p.z], false).d; let got = finds(d, p); tick(d, { y: 1, camYaw: Math.atan2(p.x - d.pos.x, p.z - d.pos.z) }, .6, q => { got ||= finds(q, p); }); assert.ok(got, JSON.stringify(p)); }
+  console.log('  ' + list.map(p => `${p.x.toFixed(1)} ${p.z.toFixed(1)}`).join(', '));
+});
 
 test('speeds build smoothly to about 2 and 7 m/s', () => {
   const d = at(2.5, 12); let last = 0;

@@ -28,6 +28,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 #full { position: absolute; top: calc(var(--t) + 10px); right: calc(max(var(--r), 12px) + 102px); width: 44px; height: 44px; color: #fff; display: none; align-items: center; justify-content: center; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
 .canfull:is(.intro, .menu, .playing) #full { display: flex; } .cross { display: none; } .muted .cross { display: inline; } .muted .waves { display: none; }
 
+#dig { right: calc(max(var(--r), 12px) + 98px); bottom: calc(var(--b) + 172px); border-color: #e0a868; visibility: hidden; } .bed #dig { visibility: visible; } .tricks #dig { visibility: hidden; }
 #tricks { width: 60px; height: 60px; right: calc(max(var(--r), 12px) + 21px); bottom: calc(var(--b) + 201px); font-size: 14px; }
 .tricks #tricks { background: rgba(255,255,255,.92); color: #2b2114; }
 #trickmenu { position: absolute; right: calc(max(var(--r), 12px) + 92px); bottom: calc(var(--b) + 172px); display: grid; grid-template-columns: 96px 96px; gap: 8px; transform-origin: 100% 60%; transform: scale(.6); opacity: 0; pointer-events: none; visibility: hidden; transition: transform .2s cubic-bezier(.3,1.6,.5,1), opacity .12s, visibility 0s .2s; }
@@ -40,12 +41,23 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   .round, #tricks { width: 56px; height: 56px; font-size: 14px; } #sprint { width: 82px; height: 82px; font-size: 16px; }
   #sprint { right: calc(max(var(--r), 8px) + 6px); bottom: calc(var(--b) + 8px); } #jump { right: calc(max(var(--r), 8px) + 98px); bottom: calc(var(--b) + 10px); }
   #bark { right: calc(max(var(--r), 8px) + 14px); bottom: calc(var(--b) + 98px); } #ball { right: calc(max(var(--r), 8px) + 80px); bottom: calc(var(--b) + 84px); } #tricks { right: calc(max(var(--r), 8px) + 146px); bottom: calc(var(--b) + 84px); }
+  #dig { right: calc(max(var(--r), 8px) + 164px); bottom: calc(var(--b) + 10px); } .tricks.bed #dig { visibility: visible; }
   #trickmenu { grid-template-columns: repeat(4, 84px); gap: 6px; right: calc(max(var(--r), 8px) + 106px); bottom: auto; top: calc(var(--t) + 6px); transform-origin: 80% 100%; } #trickmenu button { height: 44px; font-size: 15px; }
   .canfull #trickmenu { right: calc(max(var(--r), 8px) + 154px); }
   #stick { width: 100px; height: 100px; bottom: calc(var(--b) + 14px); left: calc(max(var(--l), 10px) + 8px); } #knob { width: 44px; height: 44px; margin: -22px; }
   #mute, #sky, #full { top: calc(var(--t) + 4px); }
   #paws svg { width: 28px; height: 28px; }
 }
+
+/* bones found, and a word when something good happens */
+#score { position: absolute; left: calc(max(var(--l), 12px) + 6px); top: calc(var(--t) + 12px); width: 96px; pointer-events: none; }
+#bones { display: flex; align-items: center; justify-content: center; gap: 7px; height: 32px; border-radius: 16px; background: rgba(20,28,20,.42); color: #fff; font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; transform-origin: 20% 50%; }
+#zoom { height: 9px; margin-top: 5px; border-radius: 5px; background: rgba(20,28,20,.42); border: 1px solid rgba(255,255,255,.55); overflow: hidden; }
+#zoom i { display: block; height: 100%; background: #ffc31f; transform-origin: 0 50%; transform: scaleX(0); }
+.zooming #zoom { border-color: #fff; } .zooming #zoom i { background: #ff5a3c; }
+.bump { animation: bump .45s cubic-bezier(.3,1.9,.5,1); } @keyframes bump { 30% { transform: scale(1.3); background: #ffc31f; color: #2b2114; } }
+#cheer { position: absolute; left: 0; right: 0; top: 24%; text-align: center; pointer-events: none; visibility: hidden; color: #ffc31f; font-weight: 900; font-size: 40px; -webkit-text-stroke: 9px #4a2c10; paint-order: stroke fill; }
+#cheer.show { animation: cheer 1.8s both; } @keyframes cheer { 0% { visibility: visible; transform: scale(.2); opacity: 0; } 14% { transform: scale(1.15); opacity: 1; } 22%, 80% { transform: none; opacity: 1; } 100% { visibility: hidden; transform: translateY(-14px); opacity: 0; } }
 
 /* where is the ball */
 #finder { position: absolute; left: 0; top: 0; width: 30px; height: 30px; margin: -15px; pointer-events: none; opacity: 0; transition: opacity .2s; }

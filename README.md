@@ -13,10 +13,13 @@ Made for an iPhone held sideways in Safari. Also works on a computer.
 | Bark | Bark | B |
 | Ball | Ball kicks it out for her, Push noses it | E |
 | Tricks | Tricks, then Sit, Lie Down, Paw or Spin | 1 to 4, or T for the menu |
+| Dig | hold Dig, in a garden bed | F |
 | Night or morning | moon or sun button | N |
 | Sound | speaker button | M |
 
 The ball is too big to carry. Trot up to it and she pushes it with her nose, or hit it at a sprint to send it flying. Moving ends a trick. Leave her alone for a few seconds and she sits.
+
+Twelve bones are hidden round the yard, one near each corner worth seeing. Run over one to find it. Sprinting fills the zoomies meter, and a full one sets her off.
 
 ## Run it
 Plain static files, nothing to build. From this folder: `npm start`, then open `http://localhost:8080`. Any static web host works too. Opening `index.html` straight from disk does not.
@@ -30,6 +33,7 @@ For a host that refuses `.glb` or `.wav` files, `node tools/pack.mjs <folder>` m
 - `src/physics.js` Rapier world, `src/terrain.js` turns `world.json` into walls and ledges
 - `real_light.js` sun, sky, shadows, the short night and its lamps
 - `real_ground.js` grass blades and mulch chips near the camera, `gate.js` the side gate
+- `src/bones.js` where the bones hide
 - `src/surfaces.js` which ground is grass, stone, driveway or mulch
 - `src/camera.js`, `src/input.js`, `src/ball.js`, `src/particles.js`, `src/audio.js`, `src/scene.js`, `src/main.js`
 - `vendor/` Three.js 0.188.0 (MIT) and Rapier 0.21.0 (Apache 2.0)
@@ -43,6 +47,7 @@ For a host that refuses `.glb` or `.wav` files, `node tools/pack.mjs <folder>` m
 - `node tests/sky.mjs <folder> 1` afternoon, sunset, night and morning, with pictures
 - `node tests/leaves.mjs <folder> 1` the camera keeps out of leaves and off the ground
 - `node tests/controls.mjs <folder> 1` every button, two thumbs at once, tricks, the ball
+- `node tests/extras.mjs <folder> 1` bones, zoomies and digging
 - `node tests/title.mjs <folder> 1` intro and menu, `node tests/camera.mjs <folder> 1` camera and kicks, `node tests/sound.mjs <folder> 1` sounds
 
 The browser tests need Playwright.

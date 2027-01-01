@@ -15,10 +15,11 @@ import { Gate } from '../gate.js';
 import { RealGround } from '../real_ground.js';
 import { RealLight } from '../real_light.js';
 import { Finder } from './finder.js';
+import { Bones } from './bones.js';
 import { clamp, ease, lerp, smooth, wrap } from './util.js';
 
 const $ = id => document.getElementById(id);
-const el = Object.fromEntries(['left', 'right', 'stick', 'knob', 'sprint', 'jump', 'bark', 'ball', 'mute', 'sky', 'tricks', ...TRICKS].map(k => [k, $(k)]));
+const el = Object.fromEntries(['left', 'right', 'stick', 'knob', 'sprint', 'jump', 'bark', 'ball', 'mute', 'sky', 'tricks', 'dig', ...TRICKS].map(k => [k, $(k)]));
 const params = new URLSearchParams(location.search);
 
 // ---------- loading, with honest progress
@@ -62,8 +63,9 @@ async function boot() {
   const ball = new RedBall(scene, await loadModel(files['ball.glb']), physics, terrain, start[0] + Math.sin(face) * 3.1 + .9, start[2] + Math.cos(face) * 3.1);
   const ballShadow = blob(scene, .27, .27, .6);
   const title = new Title({ ro, terrain, camera: cam3, sound, stand: { x: start[0], z: start[2], face }, onPlay });
+  const bones = new Bones(scene, terrain);
   const sun = new RealLight({ THREE, renderer, scene, camera: cam3, place, dog: ro, cover, world: json });      // sun, sky, shadows and the short night
-  for (const o of [ball.mesh, ballShadow, bits.bits, bits.puffs]) sun.add(o);           // anything added to the scene later needs this too, or it glows at night
+  for (const o of [ball.mesh, ballShadow, bits.bits, bits.puffs, bones.group]) sun.add(o);           // anything added to the scene later needs this too, or it glows at night
 
   // ---------- size and sharpness
   let finder = null; const cap = Math.min(window.devicePixelRatio || 1, 2); let ratio = +params.get('ratio') || cap;
@@ -72,7 +74,7 @@ async function boot() {
     renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
     cam3.aspect = w / h; cam3.updateProjectionMatrix(); finder?.measure();
   }
-  finder = new Finder($('finder'), () => [el.stick, el.sprint, el.jump, el.bark, el.ball, el.tricks, el.mute, el.sky, $('full'), ...(document.body.classList.contains('tricks') ? TRICKS.map(k => el[k]) : [])]);
+  finder = new Finder($('finder'), () => [el.stick, el.sprint, el.jump, el.bark, el.ball, el.tricks, el.mute, el.sky, $('full'), $('score'), ...(document.body.classList.contains('bed') ? [el.dig] : []), ...(document.body.classList.contains('tricks') ? TRICKS.map(k => el[k]) : [])]);
   addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); resize();
   // If the phone cannot keep up, thin her fur first, then the grass, then use simpler shadows, then draw slightly fewer pixels.
   let slow = 0, frames = 0, capped = 0, watching = true, fine = 1, fur = +(params.get('fur') ?? 10); if (fur < 10) ro.setFur(fur);
@@ -134,8 +136,8 @@ async function boot() {
       if (input.take('bark')) bark();
       if (again && clock >= again) { again = 0; woof(); }
       if (input.take('ball')) { ball.press(dog, follow.yaw); bored = 0; }
-      doTricks(dt);
-    } else { input.x = input.y = 0; for (const k of ['sky', 'jump', 'bark', 'ball', 'tricks', ...TRICKS]) input[k] = false; }
+      doTricks(dt); doDig(dt);
+    } else { input.x = input.y = 0; for (const k of ['sky', 'jump', 'bark', 'ball', 'tricks', 'dig', ...TRICKS]) input[k] = false; }
 
     spare += dt;
     while (spare >= STEP) {
@@ -164,11 +166,15 @@ async function boot() {
     cam3.updateMatrixWorld(); v.set(at.x, at.y + .42, at.z).applyMatrix4(cam3.matrixWorldInverse); leaves.clear.value.set(v.x, v.y, v.z, playing ? 1 : 0);
     cover.update(dt, cam3, at);
 
+    const bone = bones.update(dog, dt, playing);
+    if (bone) { const all = bones.found === bones.total; sound.bone(bones.found, all); buzz(20); bits.puff('stone', bone.p.x, bone.p.y + .25, bone.p.z, 0, 0, 5, .3); count(); if (all) cheer('All the bones!'); }
+
     const said = gate.update(dt, dog.pos);
     if (said && playing) { const near = 1 / Math.max(1, Math.hypot(at.x - gate.middle.x, at.z - gate.middle.z) * .4); if (said === 'open') sound.squeak(near); else sound.clank(near); }
 
     // paws on the ground: sound, and whatever they throw up
-    const run = playing ? smooth(3.4, 6.8, dog.speed) : 0;
+    if (playing) zoomies(dt);
+    const run = playing ? smooth(3.4, 6.8, dog.speed) * (wild ? 1.8 : 1) : 0;        // zoomies throw up twice the mess
     for (const s of ro.steps) {
       const kind = surfaceAt(s.x, s.z); sound.paw(kind, Math.max(speed, 1.2), s.front);
       if (run > .05) {
@@ -211,7 +217,31 @@ async function boot() {
     bored = steering || dog.speed > .1 || !dog.grounded || ro.busy ? 0 : bored + dt; if (bored > 6) { ro.trick('sit'); bored = 0; }
   }
 
+  // Digging, in the garden beds only. The button shows up when her front paws are in one, and works while it is held.
+  let digs = 0, digWait = 0, bed = false, bedFor = 0;
+  function doDig(dt) {
+    const s = Math.sin(dog.heading), c = Math.cos(dog.heading), p = dog.pos, x = p.x + s * .36, z = p.z + c * .36;
+    const soil = dog.grounded && dog.speed < 3 && surfaceAt(x, z) === 'mulch' && !terrain.isSolid(x, z) && Math.abs(terrain.ground(x, z) - p.y) < .2;
+    bedFor = soil === bed ? 0 : bedFor + dt; if (bedFor > (bed ? .25 : .1)) { bed = soil; bedFor = 0; document.body.classList.toggle('bed', bed); finder.measure(); }
+    const on = soil && input.holding('dig', 'KeyF') && dog.speed < .25 && Math.hypot(input.x, input.y) < .12; input.dig = false;
+    if (!on) { if (digs) ro.dig(false); digs = 0; return; }
+    if (!digs) { if (ro.pose) ro.trick('up'); ask = null; digWait = .16; } ro.dig(true); digs += dt; bored = 0;
+    if ((digWait -= dt) > 0) return;
+    digWait = rand2(.11, .16); const y = terrain.groundSmooth(x, z), side = Math.random() < .5 ? .07 : -.07;
+    sound.dig(); bits.kick('mulch', x + c * side, y, z - s * side, -s * 2.3, -c * 2.3, 7, 2.3, .5); if (Math.random() < .5) bits.puff('mulch', x, y, z, -s, -c, 1, .22);
+  }
+
   // ---------- on-screen helpers
+  const bump = (e, name) => { e.classList.remove(name); void e.offsetWidth; e.classList.add(name); };      // play a css animation again from the start
+  const count = () => { $('bonecount').textContent = `${bones.found}/${bones.total}`; if (bones.found) bump($('bones'), 'bump'); };
+  const cheer = text => { $('cheer').textContent = text; bump($('cheer'), 'show'); }; count();
+  // Zoomies: sprinting fills the meter in about six seconds, standing about empties it slowly. Full means zoomies: five silly seconds.
+  let zoom = 0, wild = 0, shown = -1;
+  function zoomies(dt) {
+    if (wild > 0) { wild = Math.max(0, wild - dt); zoom = wild / 5; if (!wild) document.body.classList.remove('zooming'); }
+    else { zoom = clamp(zoom + (dog.speed > 5 ? dt / 6 : -dt / 14), 0, 1); if (zoom === 1) { wild = 5; document.body.classList.add('zooming'); cheer('Zoomies!'); sound.zoomies(); woof(); } }
+    const w = Math.round(zoom * 100) / 100; if (w !== shown) { shown = w; $('zoom').firstChild.style.transform = `scaleX(${w})`; }
+  }
   let word = '';
   function hud(dt) {
     const w = ball.action(dog); if (w !== word) { word = w; $('ballword').textContent = w; el.ball.classList.toggle('near', w === 'Push'); }
@@ -242,7 +272,7 @@ async function boot() {
   advance(STEP); await renderer.compileAsync(scene, cam3); renderer.render(scene, cam3);
   progress('build', 1, 'Ready'); document.body.classList.replace('loading', 'ready');
   last = performance.now(); requestAnimationFrame(frame);
-  window.game = { sun, get fine() { return fine; }, cover, gate, finder, leaves, leafy: physics.leaves, dog, ro, title, ball, input, follow, terrain, get fur() { return fur; }, sound, renderer, advance, scene, camera: cam3, get ratio() { return ratio; }, set ratio(r) { ratio = r; resize(); } };   // for tests
+  window.game = { sun, bones, get zoom() { return zoom; }, get wild() { return wild; }, get fine() { return fine; }, cover, gate, finder, leaves, leafy: physics.leaves, dog, ro, title, ball, input, follow, terrain, get fur() { return fur; }, sound, renderer, advance, scene, camera: cam3, get ratio() { return ratio; }, set ratio(r) { ratio = r; resize(); } };   // for tests
 }
 
 const rand2 = (a, b) => a + Math.random() * (b - a);

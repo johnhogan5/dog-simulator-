@@ -3,7 +3,7 @@ import { clamp } from './util.js';
 
 const LOOK = .0062;     // radians per point dragged
 export const TRICKS = ['sit', 'lie', 'paw', 'spin'];
-const BUTTONS = ['sprint', 'jump', 'bark', 'ball', 'tricks', ...TRICKS];
+const BUTTONS = ['sprint', 'jump', 'bark', 'ball', 'tricks', 'dig', ...TRICKS];
 
 export class Input {
   constructor(el) {
@@ -98,5 +98,7 @@ export class Input {
     this.x = clamp(this.stick[0] + x / l, -1, 1); this.y = clamp(this.stick[1] + y / l, -1, 1);
     this.sprint = k('ShiftLeft', 'ShiftRight') > 0 || [...this.held.values()].some(h => h.kind === 'sprint');
   }
+  // is this button, or this key, down right now?
+  holding(name, key) { return this.keys.has(key) || [...this.held.values()].some(h => h.kind === name); }
   take(name) { const v = this[name]; this[name] = false; return v; }
 }

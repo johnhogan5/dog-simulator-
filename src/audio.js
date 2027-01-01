@@ -117,6 +117,15 @@ export class Sound {
       for (const [f, g, len] of [[1130, .13, .22], [1890, .10, .17], [2960, .07, .12], [4370, .045, .07]]) this.tone('sine', f * k, f * k * .995, g * a, .001, len, { delay: at });
     }
   }
+  // a found bone: two quick bells, a step higher each time, and a little run up for the last one
+  bone(n, all) {
+    if (!this.on) return; const k = 69 + [0, 2, 4, 7, 9][n % 5] + 12 * Math.floor(n % 10 / 5);
+    this.tone('triangle', 520, 900, .12, .004, .05); this.bell(k, .2, .3, .03); this.bell(k + 7, .2, .5, .11);
+    if (all) [72, 76, 79, 84, 88, 91].forEach((q, i) => this.bell(q, .2, .6, .3 + i * .09));
+  }
+  // claws raking through mulch
+  dig() { if (this.on) { const k = rand(.85, 1.15); this.hiss('bandpass', 700 * k, .9, .42, .012, .07, { slide: 1900 * k }); this.tone('sine', 120 * k, 60, .2, .004, .05); for (let i = 0; i < 2; i++) this.hiss('bandpass', rand(1400, 3000), 3, .2, .001, .02, { delay: rand(.02, .08) }); } }
+  zoomies() { if (this.on) { this.tone('triangle', 300, 1250, .16, .05, .4); [76, 79, 83, 88].forEach((k, i) => this.bell(k, .18, .3, .2 + i * .07)); } }
   click() { if (this.on) this.tone('triangle', 900, 1250, .16, .003, .06); }
 
   // ---------- title music, all bells: a clear tone, its octave, and a glassy edge that dies away first

@@ -46,7 +46,7 @@ const steer = (ang, yaw, k = 1) => { const a = yaw - ang; return touch(1, STICK[
 async function begin(query = '?ratio=.4&every=8&fur=0', skip = true) {
   await page.goto(url + query); await page.waitForFunction('window.game', null, { timeout: 40000 }); await page.tap('#tap');
   await page.waitForTimeout(450); if (skip) await page.tap('#title');
-  await page.waitForFunction(() => game.title.phase === 'menu', null, { timeout: 30000 }); await page.waitForTimeout(700);
+  await page.waitForFunction(() => game.title.phase === 'menu' && game.title.t > .5, null, { timeout: 30000 });       // the menu ignores taps at first, in game time
   await page.tap('#start'); await page.waitForFunction(() => game.title.phase === 'play', null, { timeout: 15000 }); await page.waitForTimeout(900);
 }
 // Lockstep: the game stops, and moves on only when the test says so. How fast this machine draws then changes nothing.
