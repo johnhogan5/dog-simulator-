@@ -52,13 +52,16 @@ function shape(THREE, pos, side, up, idx) {
 const HEAD = `attribute vec3 aSide; attribute float aUp; attribute vec4 aAt; attribute vec4 aTint;
 uniform float uTime, uKeepNear, uKeepFar, uFloor, uAmount; uniform vec3 uDog; varying vec3 vGround;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float patch2(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
 `;
 const PLACE = {
   blade: `
       vec3 root = aAt.xyz; float away = distance(root, cameraPosition), h1 = hash(root.xz), h2 = hash(root.zx + 3.1), open = floor(aAt.w) / 60., turn = fract(aAt.w) * 6.2832;
       float keep = uAmount * mix(1., uFloor, smoothstep(uKeepNear, uKeepFar * .72, away)) * (1. - smoothstep(uKeepFar * .72, uKeepFar, away));
       float size = clamp((keep - aTint.w) * 7., 0., 1.) * (.78 + .44 * h1), c = cos(turn), s = sin(turn);
-      vec3 p = position; p.xz += aSide.xy * (1. + away * .30); p *= size; p.xz = mat2(c, s, -s, c) * p.xz;
+      // the back lawn has clover in it: low, broad, a fresher green, in patches
+      float clover = smoothstep(.50, .66, patch2(root.xz * .85) * .65 + patch2(root.zx * 2.3 + 9.) * .35) * smoothstep(-18.5, -21., root.z) * step(h2, .8);
+      vec3 p = position; p.xz += aSide.xy * (1. + away * .30 + clover * 2.6); p *= size; p.y *= 1. - .48 * clover; p.xz = mat2(c, s, -s, c) * p.xz;
       float bend = aUp * aUp, gust = .5 + .5 * sin(uTime * .8 + root.x * .55 + root.z * .35);
       p.x += bend * size * (.010 * gust + .006 * sin(uTime * 2.7 + root.x * 3. + h1 * 5.)); p.z += bend * size * .006 * sin(uTime * 2.2 + root.z * 3. + h2 * 5.);
       vec2 off = root.xz - uDog.xz; float d = length(off) + .001, press = smoothstep(.34, .08, d) * step(abs(root.y - uDog.y), .3);
@@ -66,7 +69,7 @@ const PLACE = {
       transformed = root + p;
       vGround = aTint.rgb * aTint.rgb * mix(.52, 1.48, aUp) * (1. + aSide.z * 1.3 + (h2 - .5) * .36) * mix(vec3(1.), vec3(1.16, 1.03, .78), step(.90, h1)) * mix(.62, 1., smoothstep(.12, .46, d));
       #ifdef REAL_LIGHT
-        vGround *= bladeLight(root, aUp, open, (h1 - .5) * .5 + aSide.z * .3);
+        vGround *= vec3(.80, .94, .86) * mix(vec3(1.), vec3(.98, 1.20, .80), clover); vGround *= bladeLight(root, aUp, open, (h1 - .5) * .5 + aSide.z * .3);
       #endif`,
   chip: `
       vec3 root = aAt.xyz; float away = distance(root, cameraPosition), h1 = hash(root.xz), h2 = hash(root.zx + 3.1), h3 = hash(root.xz + 7.7), open = floor(aAt.w) / 60., turn = fract(aAt.w) * 6.2832;
